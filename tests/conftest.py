@@ -1,4 +1,10 @@
 """Shared test setup."""
+import os
+
+# Tests never report to the real Sentry project. load_dotenv does not override a value
+# that is already set, so this must run before src.config loads .env.
+os.environ["SENTRY_DSN"] = ""
+
 import pytest
 
 from src.config import settings
