@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=9a" />
+  <link rel="stylesheet" href="/static/styles.css?v=9c" />
   <script type="importmap">
     { "imports": {
         "three": "/static/vendor/three/three.module.min.js",
@@ -51,8 +51,18 @@
           <button class="zone" data-zone="driveline" data-fill="Whine from the rear diff on the overrun">Driveline</button>
           <button class="zone" data-zone="electrical" data-fill="Battery light comes on and the headlights dim at idle">Electrics</button>
         </div>
+        <div class="audio-chip" id="audioChip" hidden>
+          <canvas id="chipWave" width="160" height="28" aria-hidden="true"></canvas>
+          <span class="chip-name" id="chipName"></span>
+          <span class="chip-dur" id="chipDur"></span>
+          <button type="button" class="chip-x" id="chipRemove" aria-label="Remove the recording">&times;</button>
+        </div>
         <div class="ask">
-          <textarea id="problemInput" rows="1" placeholder="Describe the problem" aria-label="Describe the problem"></textarea>
+          <button type="button" class="attach" id="attachBtn" aria-label="Attach a car audio recording" title="Attach a recording (WAV or MP3)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l9-9a3.3 3.3 0 0 1 4.7 4.7l-9 9a1.7 1.7 0 0 1-2.4-2.4l8.3-8.3" /></svg>
+          </button>
+          <input id="audioInput" type="file" accept="audio/*,.wav,.mp3" hidden />
+          <textarea id="problemInput" rows="1" placeholder="Describe the problem, or attach a recording" aria-label="Describe the problem"></textarea>
           <label class="code-field">
             <span>OBD</span>
             <input id="codeInput" type="text" maxlength="6" placeholder="P0301" aria-label="OBD fault code, optional" />
@@ -149,7 +159,7 @@
     <img id="lbImg" src="" alt="manual page (full size)" />
   </div>
 
-  <script type="module" src="/static/showroom.js?v=9a"></script>
-  <script src="/static/app.js?v=9a"></script>
+  <script type="module" src="/static/showroom.js?v=9b"></script>
+  <script src="/static/app.js?v=9c"></script>
 </body>
 </html>
