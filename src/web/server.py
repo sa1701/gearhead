@@ -10,6 +10,7 @@ from pathlib import Path
 
 import sentry_sdk
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -19,6 +20,7 @@ from ..config import settings
 from ..library.images import illustrate
 from ..sound import analysis as sound_analysis
 from ..sound.diagnosis import diagnose as diagnose_sound
+from ..sound.explain import with_explanation
 
 if settings.sentry_dsn:
     sentry_sdk.init(
@@ -133,10 +135,11 @@ async def audio_analyze(request: Request, filename: str = "recording.wav"):
 
 @app.post("/api/audio/diagnose")
 async def audio_diagnose(request: Request, filename: str = "recording.wav"):
-    """Same upload, plus a rule-based guess from the clicks (a heuristic, not a trained model)."""
+    """Same upload, plus a rule-based guess from the clicks (a heuristic, not a trained model).
+    If local Ollama is running, it adds a plain-English `explanation`; the verdict never changes."""
     rec = _analyze_upload(await _read_audio(request), filename)
     verdict = diagnose_sound(rec["clicks"], rec.pop("strength"), rec["duration"], rec.pop("silent"))
-    return {"recording": rec, "diagnosis": verdict}
+    return {"recording": rec, "diagnosis": await run_in_threadpool(with_explanation, verdict)}
 
 
 @app.post("/api/illustrate")

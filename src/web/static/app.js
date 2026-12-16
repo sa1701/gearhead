@@ -335,6 +335,7 @@ function soundAnswer(d) {
     `<p class="sa-verdict">${esc(d.verdict)}</p>` +
     (d.sure ? `<p class="sa-conf">Confidence: ${d.confidence}%, ${esc(d.basis)}</p>`
             : `<p class="sa-conf">No part named, ${esc(d.basis)}</p>`) +
+    (d.explanation ? `<p class="sa-explain">${esc(d.explanation)}</p>` : "") +
     `<ul class="sa-why">${why}</ul>${alts}` +
     `<p class="sa-note"><strong>Heuristic.</strong> ${esc(d.caveat)} The score is a rule of thumb out of 80, not a probability.</p>`;
   return el;

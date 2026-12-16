@@ -322,3 +322,4 @@ body.no-webgl .drag-hint { display: none; }
 .bubble.bot.answer .pv-open { margin-top: 12px; }
 .bubble.bot.answer .text-btn { display: block; margin-top: 14px; }
 @media (max-width: 640px) { .audio-chip canvas { width: 64px; } .att-wave { width: 150px; } }
+.sa-explain { font-size: 13px; line-height: 1.5; color: var(--ink-2); max-width: 52ch; margin: 0 0 10px; }
