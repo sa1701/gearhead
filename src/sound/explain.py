@@ -21,6 +21,7 @@ SYSTEM = (
     "was already decided by a fixed rule set, plus numbers measured from the recording. Rules:\n"
     "- Do not change, question or replace the verdict, the part or the confidence number.\n"
     "- Use only the numbers given. Do not invent symptoms, causes, costs or repair steps.\n"
+    "- Give numbers as they are. Never call a number or rate high, low, fast, slow or normal.\n"
     f"- Say that this is {BASIS}, and that a mechanic should check the car.\n"
     "- Write 2 to 4 short sentences, no lists, no headings."
 )
