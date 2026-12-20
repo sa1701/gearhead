@@ -9,7 +9,8 @@ import uuid
 from pathlib import Path
 
 import sentry_sdk
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -17,6 +18,9 @@ from pydantic import BaseModel
 from ..brain.interview import DiagnosisSession
 from ..config import settings
 from ..library.images import illustrate
+from ..sound import analysis as sound_analysis
+from ..sound.diagnosis import diagnose as diagnose_sound
+from ..sound.explain import with_explanation
 
 if settings.sentry_dsn:
     sentry_sdk.init(
@@ -55,6 +59,12 @@ def index():
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/viewer")
+def viewer():
+    """Standalone 3D part viewer, e.g. /viewer?part=cv-joint (also opens from a diagnosis)."""
+    return FileResponse(STATIC / "viewer.html")
+
+
 @app.get("/api/cars")
 def cars():
     return CARS
@@ -87,6 +97,49 @@ def answer(req: AnswerReq):
     if session is None:
         raise HTTPException(404, "Session not found — start a new diagnosis.")
     return session.answer(req.answer.strip())
+
+
+async def _read_audio(request: Request) -> bytes:
+    """The uploaded file is the raw request body (so no multipart library is needed).
+    Reads at most MAX_BYTES, and refuses an oversized upload before reading it all."""
+    limit = sound_analysis.MAX_BYTES
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > limit:
+        raise HTTPException(413, f"That file is too large (limit {limit // (1024 * 1024)} MB).")
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > limit:
+            raise HTTPException(413, f"That file is too large (limit {limit // (1024 * 1024)} MB).")
+    if not data:
+        raise HTTPException(400, "No audio was sent.")
+    return bytes(data)
+
+
+def _analyze_upload(data: bytes, filename: str) -> dict:
+    try:
+        return sound_analysis.analyze(data, label=(filename or "recording").strip()[:80] or "recording")
+    except sound_analysis.UnsupportedFormat as e:
+        raise HTTPException(415, str(e))
+    except sound_analysis.AudioError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/audio/analyze")
+async def audio_analyze(request: Request, filename: str = "recording.wav"):
+    """POST the WAV bytes as the body. Returns the recording object the 3D viewer plays."""
+    rec = _analyze_upload(await _read_audio(request), filename)
+    rec.pop("strength"); rec.pop("silent")
+    return rec
+
+
+@app.post("/api/audio/diagnose")
+async def audio_diagnose(request: Request, filename: str = "recording.wav"):
+    """Same upload, plus a rule-based guess from the clicks (a heuristic, not a trained model).
+    If local Ollama is running, it adds a plain-English `explanation`; the verdict never changes."""
+    rec = _analyze_upload(await _read_audio(request), filename)
+    verdict = diagnose_sound(rec["clicks"], rec.pop("strength"), rec["duration"], rec.pop("silent"))
+    return {"recording": rec, "diagnosis": await run_in_threadpool(with_explanation, verdict)}
 
 
 @app.post("/api/illustrate")

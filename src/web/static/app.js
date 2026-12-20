@@ -138,6 +138,25 @@ function formatFix(text) {
   return html;
 }
 
+/* ---------- 3D part model ---------- */
+/* When the diagnosis is about a part we can show in 3D (see viewer/parts.js), add a link
+   to open it. Three.js and the part load only when the link is clicked. */
+async function offerModel(text) {
+  try {
+    const { matchPart } = await import("/static/viewer/parts.js");
+    const part = matchPart(text);
+    if (!part || $("modelLink")) return;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.id = "modelLink"; btn.className = "pv-open";
+    btn.textContent = "Open the interactive 3D model";
+    btn.addEventListener("click", async () => {
+      const m = await import("/static/viewer/open.js");
+      m.openViewerModal(part.id);
+    });
+    $("fixBody").appendChild(btn);
+  } catch (e) { /* the diagnosis works without the 3D model */ }
+}
+
 /* ---------- the fix screen ---------- */
 async function showFix(step) {
   show("screen-fix");
@@ -148,6 +167,7 @@ async function showFix(step) {
   $("woMeta").textContent = `Report ${wo}  ·  ${local}`;
   let body = step.text.replace(/⚠️[^\n]*/g, "").trim(); // safety line shown separately
   $("fixBody").innerHTML = formatFix(body);
+  offerModel(body);
   $("sources").innerHTML = step.sources
     .map((s) => `<span class="chip">${esc(s.section)} · p.${esc(s.page)}</span>`).join("");
   setGauge(gaugeFix, step.confidence, "");
@@ -178,8 +198,207 @@ function handleStep(step) {
   }
 }
 
+/* ---------- diagnosis from a recording (sound only) ---------- */
+/* The server finds the clicks and gives a rule-based guess (src/sound). It is a heuristic,
+   and the answer card says so. The audio file stays in this page: the 3D viewer plays it. */
+const DEFAULT_ASK = "What's wrong with this car? Use only what you hear.";
+let ATTACH = null;   // { name, blob, url, recording }
+
+const mmss = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+
+function drawBars(canvas, peaks, head, color, playColor) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
+  if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  const c = canvas.getContext("2d");
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const n = Math.min(peaks.length, Math.max(8, Math.floor(w / 4))), step = peaks.length / n;
+  for (let i = 0; i < n; i++) {
+    let m = 0;
+    for (let j = Math.floor(i * step); j < Math.floor((i + 1) * step); j++) m = Math.max(m, peaks[j]);
+    const bh = Math.max(2, m * h), x = (i / n) * w;
+    c.fillStyle = head !== null && i / n <= head ? playColor : color;
+    c.fillRect(x, (h - bh) / 2, Math.max(1.5, w / n - 2), bh);
+  }
+  if (head !== null) { c.fillStyle = playColor; c.fillRect(Math.min(w - 2, head * w), 0, 2, h); }
+}
+
+/* Any format the browser can decode becomes a 16 kHz mono WAV, which is all the server reads. */
+async function toWav(file) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) throw new Error("This browser cannot convert the file. Attach a WAV recording.");
+  const ctx = new AC();
+  let decoded;
+  try { decoded = await ctx.decodeAudioData(await file.arrayBuffer()); }
+  catch (e) { throw new Error("That audio file could not be read. Try a WAV or MP3 recording."); }
+  finally { ctx.close(); }
+  if (decoded.duration > 120) throw new Error("The recording is longer than 120 seconds.");
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * 16000)), 16000);
+  const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); str(8, "WAVE"); str(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 32767, true);
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+async function postAudio(path, blob, name) {
+  const r = await fetch(`${path}?filename=${encodeURIComponent(name)}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: blob });
+  if (!r.ok) {
+    const detail = (await r.json().catch(() => ({}))).detail;
+    throw new Error(typeof detail === "string" ? detail : r.statusText);
+  }
+  return r.json();
+}
+
+/* Audio elements of the chat cards on screen. Their blob URLs are revoked when the card goes. */
+let CARDS = [];
+function releaseCards(keepUrl) {
+  for (const c of CARDS) {
+    c.audio.pause();
+    c.audio.removeAttribute("src");
+    c.audio.load();
+    if (c.url !== keepUrl) URL.revokeObjectURL(c.url);
+  }
+  CARDS = [];
+}
+
+function clearAttachment() {
+  if (ATTACH && !ATTACH.inChat) URL.revokeObjectURL(ATTACH.url);   // a chat card still uses it otherwise
+  ATTACH = null;
+  $("audioChip").hidden = true;
+  $("audioInput").value = "";
+  $("problemInput").placeholder = "Describe the problem, or attach a recording";
+}
+
+async function attachAudio(file) {
+  if (!file) return;
+  $("startError").textContent = "";
+  $("attachBtn").classList.add("busy");
+  try {
+    const isWav = /wav/i.test(file.type) || /\.wav$/i.test(file.name);
+    if (isWav && file.size > 8 * 1024 * 1024) throw new Error("That file is too large (limit 8 MB).");
+    const blob = isWav ? file : await toWav(file);
+    const recording = await postAudio("/api/audio/analyze", blob, file.name);
+    clearAttachment();
+    const url = URL.createObjectURL(blob);
+    ATTACH = { name: file.name, blob, url, recording };
+    $("chipName").textContent = file.name;
+    $("chipDur").textContent = mmss(recording.duration);
+    $("audioChip").hidden = false;
+    $("problemInput").placeholder = DEFAULT_ASK;
+    drawBars($("chipWave"), recording.peaks, null, "rgba(255,255,255,.7)", "#ff6a10");
+  } catch (e) {
+    $("startError").textContent = e.message;
+  } finally {
+    $("attachBtn").classList.remove("busy");
+  }
+}
+
+/* the attachment card in the chat: play button, name and length, waveform with a playhead */
+function attachmentCard(att) {
+  const el = document.createElement("div");
+  el.className = "att-card";
+  el.innerHTML = '<button type="button" class="att-play" aria-label="Play the recording"></button>' +
+    '<div class="att-body"><span class="att-name"></span><canvas class="att-wave" aria-hidden="true"></canvas></div>';
+  el.querySelector(".att-name").textContent = `${att.name} · ${mmss(att.recording.duration)}`;
+  const audio = new Audio(att.url);
+  att.inChat = true;
+  CARDS.push({ audio, url: att.url });
+  const btn = el.querySelector(".att-play"), cv = el.querySelector(".att-wave");
+  const rest = () => drawBars(cv, att.recording.peaks, null, "rgba(255,255,255,.75)", "#ff6a10");
+  const paint = () => drawBars(cv, att.recording.peaks, audio.duration ? audio.currentTime / audio.duration : 0, "rgba(255,255,255,.75)", "#ff6a10");
+  const loop = () => { paint(); if (!audio.paused) requestAnimationFrame(loop); };
+  btn.addEventListener("click", () => { if (audio.paused) audio.play().catch(() => {}); else audio.pause(); });
+  audio.addEventListener("play", () => { btn.classList.add("on"); loop(); });
+  audio.addEventListener("pause", paint);
+  audio.addEventListener("ended", () => { audio.currentTime = 0; btn.classList.remove("on"); rest(); });
+  requestAnimationFrame(rest);
+  return el;
+}
+
+function listeningBubble() {
+  return bubble("bot listening", '<span class="listen-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="listen-text">Listening…</span>', "GEARHEAD");
+}
+
+function soundAnswer(d) {
+  const why = (d.reasons || []).map((r) => `<li>${esc(r)}</li>`).join("");
+  const alts = (d.alternatives || []).length
+    ? `<p class="sa-alt">Also fits: ${d.alternatives.map((a) => esc(a.verdict)).join(", ")}</p>` : "";
+  const el = document.createElement("div");
+  el.className = "sound-answer" + (d.sure ? "" : " unsure");
+  el.innerHTML =
+    `<p class="sa-label">${esc(d.headline)}</p>` +
+    `<p class="sa-verdict">${esc(d.verdict)}</p>` +
+    (d.sure ? `<p class="sa-conf">Confidence: ${d.confidence}%, ${esc(d.basis)}</p>`
+            : `<p class="sa-conf">No part named, ${esc(d.basis)}</p>`) +
+    (d.explanation ? `<p class="sa-explain">${esc(d.explanation)}</p>` : "") +
+    `<ul class="sa-why">${why}</ul>${alts}` +
+    `<p class="sa-note"><strong>Heuristic.</strong> ${esc(d.caveat)} The score is a rule of thumb out of 80, not a probability.</p>`;
+  return el;
+}
+
+async function startSoundDiagnosis() {
+  const att = ATTACH, btn = $("diagnoseBtn");
+  const typed = $("problemInput").value.trim();
+  const message = !typed || $("problemInput").dataset.example ? DEFAULT_ASK : typed;
+  btn.classList.add("busy");
+  $("startError").textContent = "";
+  show("screen-interview");
+  releaseCards(att.url);
+  $("chatLog").innerHTML = "";
+  $("answerInput").disabled = true;
+  setMinis("—", "—");
+  $("ledScan").classList.add("blink");
+  SESSION_ID = null; ZONE = null;
+  setScanning(gaugeMain);
+  const u = bubble("user", esc(message));
+  u.appendChild(attachmentCard(att));
+  const t = listeningBubble();
+  const back = (label, fn) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "text-btn"; b.textContent = label;
+    b.addEventListener("click", fn);
+    return b;
+  };
+  try {
+    const [res] = await Promise.all([postAudio("/api/audio/diagnose", att.blob, att.name), new Promise((r) => setTimeout(r, 1400))]);
+    t.remove();
+    const d = res.diagnosis;
+    $("ledScan").classList.remove("blink");
+    setGauge(gaugeMain, d.sure ? d.confidence : 0, d.sure ? "from sound only" : "not sure");
+    const b = bubble("bot answer", "", "GEARHEAD");
+    b.appendChild(soundAnswer(d));
+    const part = d.part_id && (await import("/static/viewer/parts.js")).partById(d.part_id);
+    if (part) {
+      setZone("driveline", 2.2);
+      const open = document.createElement("button");
+      open.type = "button"; open.className = "pv-open"; open.textContent = "Open the interactive 3D model";
+      open.addEventListener("click", async () => {
+        const m = await import("/static/viewer/open.js");
+        m.openViewerModal(part.id, { recording: { ...res.recording, audioUrl: att.url } });
+      });
+      b.appendChild(open);
+    }
+    b.appendChild(back("New diagnosis", reset));
+    $("chatLog").scrollTop = $("chatLog").scrollHeight;
+  } catch (e) {
+    t.remove();
+    $("ledScan").classList.remove("blink");
+    setGauge(gaugeMain, 0, "");
+    const b = bubble("bot", "I could not use that recording: " + esc(e.message), "GEARHEAD");
+    b.appendChild(back("Back", () => { show("screen-start"); showroom("focus", "hero"); }));
+  } finally {
+    btn.classList.remove("busy");
+  }
+}
+
 /* ---------- events ---------- */
 async function startDiagnosis() {
+  if (ATTACH) return startSoundDiagnosis();
   const problem = $("problemInput").value.trim();
   const code = $("codeInput").value.trim().toUpperCase();
   if (!problem && !code) { $("problemInput").focus(); return; }
@@ -194,6 +413,7 @@ async function startDiagnosis() {
     const pending = api("/api/start", { problem: full, car: $("carSelect").value });
     show("screen-interview");
     $("answerInput").disabled = true; // no session yet — enabled when the first question lands
+    releaseCards();
     $("chatLog").innerHTML = "";
     setMinis(0, "—");
     $("ledScan").classList.add("blink");
@@ -235,6 +455,8 @@ async function sendAnswer() {
 
 function reset() {
   SESSION_ID = null;
+  clearAttachment();
+  releaseCards();
   $("problemInput").value = "";
   $("codeInput").value = "";
   setGauge(gaugeMain, 0, "");
@@ -349,6 +571,9 @@ function initQuality() {
   $("lightbox").addEventListener("click", () => $("lightbox").classList.remove("open"));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("lightbox").classList.remove("open"); });
 
+  $("attachBtn").addEventListener("click", () => $("audioInput").click());
+  $("audioInput").addEventListener("change", (e) => attachAudio(e.target.files[0]));
+  $("chipRemove").addEventListener("click", clearAttachment);
   $("diagnoseBtn").addEventListener("click", startDiagnosis);
   $("answerBtn").addEventListener("click", sendAnswer);
   $("answerInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendAnswer(); });
@@ -360,4 +585,8 @@ function initQuality() {
   $("problemInput").addEventListener("input", grow);
   $("zoneRow").addEventListener("click", () => setTimeout(grow, 0));
   $("resetBtn").addEventListener("click", reset);
+
+  // /?part=cv-joint opens the 3D viewer straight away (handy for demos)
+  const partParam = new URLSearchParams(location.search).get("part");
+  if (partParam) import("/static/viewer/open.js").then((m) => m.openViewerModal(partParam)).catch(() => {});
 })();

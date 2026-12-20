@@ -34,8 +34,9 @@ def _text_only(content) -> str:
 class OllamaProvider(AIProvider):
     supports_vision = False
 
-    def __init__(self, model: str | None = None) -> None:
+    def __init__(self, model: str | None = None, timeout: float = 600.0) -> None:
         self.model = model or settings.ollama_model
+        self.timeout = timeout
         self.host = settings.ollama_host.rstrip("/")
         self.last_usage = None  # token usage from the most recent call
         try:
@@ -75,7 +76,7 @@ class OllamaProvider(AIProvider):
         }
         if not thinking:
             body["think"] = False
-        resp = httpx.post(f"{self.host}/api/chat", json=body, timeout=600.0)
+        resp = httpx.post(f"{self.host}/api/chat", json=body, timeout=self.timeout)
         resp.raise_for_status()
         data = resp.json()
         self.last_usage = _Usage(data.get("prompt_eval_count", 0), data.get("eval_count", 0))

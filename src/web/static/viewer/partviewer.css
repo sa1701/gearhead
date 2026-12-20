@@ -1,0 +1,146 @@
+/* GEARHEAD 3D part viewer: a light card, orange for the part, red for "replace this". */
+.pv {
+  --pv-ink: #14161a;
+  --pv-ink-2: #5b616b;
+  --pv-line: #dfe3e9;
+  --pv-orange: #ff6a10;
+  --pv-red: #e5352b;
+  --pv-blue: #2f6bdc;
+  font-family: var(--body, "Inter", "Segoe UI", system-ui, sans-serif);
+  color: var(--pv-ink);
+  outline: none;
+  width: 100%;
+}
+.pv *, .pv *::before, .pv *::after { box-sizing: border-box; }
+.pv button { font: inherit; color: inherit; cursor: pointer; }
+.pv svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.pv-card {
+  background: #fff; border: 1px solid var(--pv-line); border-radius: 20px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(20, 22, 26, .04), 0 18px 48px rgba(20, 22, 26, .12);
+}
+.pv:focus-visible .pv-card { box-shadow: 0 0 0 2px var(--pv-blue), 0 18px 48px rgba(20, 22, 26, .12); }
+
+/* ----- the stage ----- */
+.pv-stage {
+  position: relative; height: clamp(380px, 58vh, 640px);
+  background: radial-gradient(120% 90% at 50% 38%, #ffffff 0%, #f6f8fb 62%, #eaeef4 100%);
+  touch-action: none;
+}
+.pv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+.pv-canvas:active { cursor: grabbing; }
+.pv-leader { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.pv-leader line { stroke: var(--pv-red); stroke-width: 1.6; stroke-linecap: round; }
+
+.pv-ring {
+  position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none;
+  border: 2.5px solid var(--pv-red); border-radius: 50%; background: rgba(255, 255, 255, .55);
+  box-shadow: 0 0 0 calc(var(--p, 0) * 12px) rgba(255, 106, 16, calc(var(--p, 0) * .35)), 0 1px 4px rgba(0, 0, 0, .25);
+}
+.pv-ring i { position: absolute; inset: 5px; border-radius: 50%; background: var(--pv-red); }
+.pv-ring::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1.5px solid var(--pv-red);
+  animation: pv-ping 2.2s ease-out infinite;
+}
+@keyframes pv-ping { from { transform: scale(.7); opacity: .7; } to { transform: scale(1.7); opacity: 0; } }
+.pv-pill {
+  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap;
+  padding: 6px 13px 7px; border-radius: 999px; background: var(--pv-red); color: #fff;
+  font-weight: 600; font-size: 12.5px; letter-spacing: .01em; line-height: 1.2;
+  box-shadow: 0 4px 12px rgba(229, 53, 43, .35);
+}
+
+/* tabs, top left */
+.pv-tabs {
+  position: absolute; left: 14px; top: 14px; display: flex; gap: 2px; padding: 3px;
+  background: rgba(255, 255, 255, .86); border: 1px solid var(--pv-line); border-radius: 999px;
+  backdrop-filter: blur(6px); max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none;
+}
+.pv-tab {
+  border: 0; background: transparent; border-radius: 999px; padding: 7px 14px; white-space: nowrap;
+  font-size: 13px; font-weight: 500; color: var(--pv-ink-2); transition: background .22s, color .22s;
+}
+.pv-tab:hover { color: var(--pv-ink); }
+.pv-tab[aria-selected="true"] { background: var(--pv-ink); color: #fff; }
+.pv-tab:focus-visible, .pv-btn:focus-visible, .pv-icon:focus-visible { outline: 2px solid var(--pv-blue); outline-offset: 2px; }
+
+/* tools, top right */
+.pv-tools { position: absolute; right: 14px; top: 14px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+.pv-btn {
+  border: 1px solid var(--pv-line); background: rgba(255, 255, 255, .9); border-radius: 999px; padding: 7px 14px;
+  font-size: 13px; font-weight: 500; transition: background .2s, border-color .2s, color .2s;
+}
+.pv-btn:hover { border-color: #c4cad3; background: #fff; }
+.pv-btn[aria-pressed="true"].pv-boot, .pv-btn[aria-pressed="true"].pv-sound { border-color: var(--pv-ink); }
+.pv-boot::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: #c4cad3; vertical-align: 1px; transition: background .2s; }
+.pv-boot[aria-pressed="true"]::before { background: var(--pv-orange); }
+.pv-steer {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px;
+  background: rgba(255, 255, 255, .9); border: 1px solid var(--pv-line); font-size: 13px; color: var(--pv-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pv-steer b { display: inline-block; min-width: 2ch; text-align: right; color: var(--pv-ink); font-weight: 600; }
+.pv-steer svg { color: var(--pv-orange); }
+
+.pv-zoom { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 6px; }
+.pv-icon {
+  width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border-radius: 50%;
+  border: 1px solid var(--pv-line); background: rgba(255, 255, 255, .92); transition: background .2s, border-color .2s;
+}
+.pv-icon:hover { background: #fff; border-color: #c4cad3; }
+.pv-hint { position: absolute; left: 16px; bottom: 16px; font-size: 12px; color: var(--pv-ink-2); pointer-events: none; max-width: calc(100% - 120px); }
+.pv-fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--pv-ink-2); font-size: 14px; }
+.pv-fallback[hidden] { display: none; }
+
+/* ----- captions ----- */
+.pv-captions { padding: 16px 22px 6px; min-height: 84px; }
+.pv-cap { font-size: 15px; line-height: 1.55; transition: opacity .14s ease; max-width: 70ch; }
+.pv-cap.out { opacity: 0; }
+.pv-cap2 { margin-top: 6px; font-size: 13px; color: var(--pv-ink-2); display: flex; align-items: center; gap: 8px; }
+.pv-cap2::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--pv-orange); flex: none; box-shadow: 0 0 0 3px rgba(255, 106, 16, .2); }
+
+/* ----- waveform timeline ----- */
+.pv-timeline {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px;
+  padding: 12px 22px 20px; border-top: 1px solid var(--pv-line); margin-top: 8px; background: #fbfcfd;
+}
+.pv-controls { display: flex; gap: 8px; align-items: center; }
+.pv-btn svg { vertical-align: -4px; }
+.pv-icon-btn { padding: 7px 9px; }
+.pv .pv-play { display: inline-flex; align-items: center; gap: 6px; min-width: 88px; justify-content: center; background: var(--pv-ink); color: #fff; border-color: var(--pv-ink); }
+.pv .pv-play:hover { background: #2a2e35; border-color: #2a2e35; }
+.pv-wave { width: 100%; height: 64px; display: block; cursor: pointer; touch-action: none; }
+.pv-readout { font-size: 13px; color: var(--pv-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pv-foot { padding: 12px 22px 0; font-size: 12px; color: var(--pv-ink-2); }
+
+@media (max-width: 720px) {
+  .pv-timeline { grid-template-columns: 1fr; gap: 10px; }
+  .pv-readout { white-space: normal; }
+  .pv-tools { top: 62px; }
+  .pv-hint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-ring::after { animation: none; display: none; }
+  .pv *, .pv *::before { transition-duration: 0s !important; }
+}
+
+/* ----- the modal that opens from a diagnosis ----- */
+.pv-modal {
+  position: fixed; inset: 0; z-index: 60; display: none; overflow-y: auto; padding: clamp(12px, 4vh, 40px) clamp(10px, 3vw, 40px);
+  background: rgba(8, 8, 10, .74); backdrop-filter: blur(4px);
+}
+.pv-modal.open { display: block; animation: pv-modal-in .35s cubic-bezier(.16, 1, .3, 1); }
+@keyframes pv-modal-in { from { opacity: 0; } to { opacity: 1; } }
+.pv-modal-panel { max-width: 1080px; margin: 0 auto; pointer-events: auto; }
+.pv-modal-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; color: #fff; }
+.pv-modal-head h2 { font-family: var(--display, "Outfit", "Segoe UI", sans-serif); font-weight: 300; font-size: clamp(22px, 3vw, 32px); letter-spacing: -.01em; }
+.pv-modal-head p { font-size: 12px; letter-spacing: .24em; text-transform: uppercase; color: rgba(255, 255, 255, .6); margin-bottom: 6px; }
+.pv-close {
+  flex: none; background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px;
+  padding: 8px 18px; font-size: 13px; cursor: pointer; transition: background .2s, border-color .2s;
+}
+.pv-close:hover { background: rgba(255, 255, 255, .12); border-color: #fff; }
+.pv-close:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .pv-modal.open { animation: none; } }
+.pv-modal .pv-foot { color: rgba(255, 255, 255, .55); }

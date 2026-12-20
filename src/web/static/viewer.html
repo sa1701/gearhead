@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GEARHEAD · 3D part viewer</title>
+  <link rel="stylesheet" href="/static/viewer/partviewer.css?v=1" />
+  <script type="importmap">
+    { "imports": {
+        "three": "/static/vendor/three/three.module.min.js",
+        "three/addons/": "/static/vendor/three/addons/"
+    } }
+  </script>
+  <style>
+    body { margin: 0; min-height: 100vh; background: #0b0c0e; color: #fff; font-family: "Inter", "Segoe UI", system-ui, sans-serif; }
+    .page { max-width: 1080px; margin: 0 auto; padding: clamp(18px, 4vh, 48px) clamp(12px, 3vw, 32px) 56px; }
+    .page a.back { color: rgba(255, 255, 255, .6); font-size: 12px; letter-spacing: .26em; text-transform: uppercase; text-decoration: none; }
+    .page a.back:hover { color: #fff; }
+    .page h1 { margin: 16px 0 6px; font-weight: 300; font-size: clamp(26px, 4vw, 40px); letter-spacing: -.01em; }
+    .page .sub { margin: 0 0 22px; color: rgba(255, 255, 255, .6); font-size: 14px; }
+    .page .err { color: #ff8a80; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <a class="back" href="/">GEARHEAD</a>
+    <h1 id="title">3D part viewer</h1>
+    <p class="sub" id="subtitle"></p>
+    <div id="host">Building the model…</div>
+  </div>
+
+  <script type="module">
+    /* /viewer?part=cv-joint[&view=auto|separated|assembled|joint] */
+    import { PARTS, partById } from "/static/viewer/parts.js";
+    import { createPartViewer } from "/static/viewer/partviewer.js";
+
+    const q = new URLSearchParams(location.search);
+    const meta = partById(q.get("part") || PARTS[0].id);
+    const host = document.getElementById("host");
+    if (!meta) {
+      host.innerHTML = '<p class="err">Unknown part. Try <a href="/viewer?part=' + PARTS[0].id + '" style="color:#fff">' + PARTS[0].id + "</a>.</p>";
+    } else {
+      document.title = "GEARHEAD · " + meta.title;
+      document.getElementById("title").textContent = meta.title;
+      document.getElementById("subtitle").textContent = meta.subtitle;
+      try {
+        const build = await meta.load();
+        host.textContent = "";
+        const viewer = createPartViewer(host, build(), { view: q.get("view") || undefined });
+        window.GearheadViewer = viewer;       // handy for demos and tests
+        if (q.has("t")) viewer.seek(parseFloat(q.get("t")) || 0);
+      } catch (err) {
+        host.innerHTML = '<p class="err"></p>';
+        host.firstChild.textContent = "The 3D model could not be loaded: " + err.message;
+        console.error(err);
+      }
+    }
+  </script>
+</body>
+</html>
