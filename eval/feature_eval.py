@@ -7,6 +7,7 @@ is faster and cooler than switching on every question.
 
 Run:  python -m eval.feature_eval            # the check alone, on the sets used to build it
       python -m eval.feature_eval holdout    # the whole gate, before and after, on new questions
+      python -m eval.feature_eval names      # the whole gate, with and without the part-name swap
 """
 from __future__ import annotations
 
@@ -15,9 +16,11 @@ import sys
 from collections import defaultdict
 
 from src.ai import get_gate_provider, get_provider
+from src.brain import diagnose, feature, subject
 from src.brain.diagnose import _retrieve
 from src.brain.feature import could_be_on_a_2000_car, name_feature, named_in_manual, parse_era
-from src.brain.gate import covers_before_feature_check
+from src.brain.gate import covers, covers_before_feature_check
+from src.library.wording import in_manual_words
 
 from .gpu_guard import stay_cool
 from .store import (CAR, GOLD_DIR, RESULTS_DIR, append_jsonl, load_gold, load_holdout,
@@ -27,6 +30,7 @@ from .store import (CAR, GOLD_DIR, RESULTS_DIR, append_jsonl, load_gold, load_ho
 ONE_SHOT_CHUNKS = 6
 OUT = RESULTS_DIR / "feature.jsonl"
 OUT_HOLDOUT = RESULTS_DIR / "feature_holdout.jsonl"
+OUT_NAMES = RESULTS_DIR / "names.jsonl"
 
 
 def _named_parts(car: str) -> list[dict]:
@@ -96,7 +100,39 @@ def run(limit: int | None = None, car: str = CAR, holdout: bool = False) -> None
         _summary(rows, key)
 
 
+def _gate_result(question: str, sections: list[str], car: str, brain, swap: bool) -> dict:
+    """Whether the whole gate declines, and whether a page from the right section was found."""
+    for module in (diagnose, subject, feature):
+        module.in_manual_words = in_manual_words if swap else (lambda text, car: text)
+    hits, _ = _retrieve(question, car, brain=None, final=ONE_SHOT_CHUNKS)
+    return {"declined": not covers(question, car, hits, brain),
+            "right_section": any(hit["section"] in sections for hit in hits) if sections else None}
+
+
+def run_names(car: str = CAR) -> None:
+    """Questions that use everyday part names, through the same gate with the swap off and on."""
+    questions = read_jsonl(GOLD_DIR / f"names-{car}.jsonl")
+    if not questions:
+        raise SystemExit("No questions found.")
+    brain = get_gate_provider(get_provider())
+    for row in pending(questions, OUT_NAMES):
+        stay_cool()
+        record = {**row, "searched_as": in_manual_words(row["question"], car)}
+        for name, swap in (("before", False), ("after", True)):
+            for key, value in _gate_result(row["question"], row["sections"], car, brain, swap).items():
+                record[f"{key}_{name}"] = value
+        append_jsonl(OUT_NAMES, record)
+        print(f"  {row['id']}", flush=True)
+    rows = read_results(OUT_NAMES)
+    for name in ("before", "after"):
+        _summary(rows, f"declined_{name}")
+        named = [r for r in rows if r["sections"]]
+        print(f"  right section found {name}: {sum(r[f'right_section_{name}'] for r in named)} of {len(named)}")
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    if "names" in sys.argv[1:]:
+        sys.exit(run_names())
     numbers = [a for a in sys.argv[1:] if a.isdigit()]
     run(limit=int(numbers[0]) if numbers else None, holdout="holdout" in sys.argv[1:])
