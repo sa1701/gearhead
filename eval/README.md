@@ -100,6 +100,11 @@ On the unseen half the last one scored 71% against 75% for the current search. O
 it gained 8 questions and lost 6 (p = 0.79), so it was dropped. It did raise page@20 from
 80% to 87%, which may matter to a model that reads 20 chunks.
 
+Adding the neighbouring pages was ruled out without running the model. On the first half the
+right page is already in the one-shot context for 89% of questions, counting the Fix DB.
+Pages beside the best one or two matches left that at 89%, and beside all six made it 93%.
+The gold pages come from the same Fix DB, so the 89% is flattering.
+
 Why questions miss (18 in the first half): about a third land one page away from the gold
 page, and several are too vague to have one right page ("My Patrol won't start"). For about
 half, the page was not among the 40 candidates.
@@ -194,6 +199,20 @@ Two cheaper rules were tested on the same data and neither separates the two cas
 What this means: the reranker score measures whether the text matches a page. It
 does not measure whether the car has the part. Telling "vague but covered" from
 "not on this car" needs a reader that understands the question.
+
+### Does the interview ask when a complaint is vague?
+
+Yes. `python -m eval.ask_eval` runs the interview's first turn with qwen3:8b and the gate
+switched off. It asked a question on 48 of 48 complaints (24 vague, 24 specific).
+
+What it asks is the weak part. Read by one person, about 5 of the first 24 questions repeated
+what the owner had just said ("turn key and just a click then nothing" got "does the engine
+crank?"), and one asked a clutch owner about an automatic gearbox.
+
+Telling it in the prompt not to repeat the owner did not help. On 18 new complaints, read
+without knowing which prompt wrote which, 8 pairs were word for word the same and the two
+clearly bad questions both came from the new prompt. It was undone. The run was stopped by a
+time limit before the last 6.
 
 ### The subject check
 
