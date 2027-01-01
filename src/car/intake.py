@@ -102,7 +102,7 @@ def chooser(symptoms: Iterable[str]) -> Chooser:
 
     The weights go on a copy. The beliefs that decide a repair never see them.
     """
-    symptoms = list(symptoms)
+    symptoms = set(symptoms)
 
     def choose(beliefs: dict[str, float], left: list[str]) -> str:
         weighed = {cause: belief * HINT_WEIGHT ** sum(cause in SYMPTOMS[s].fits for s in symptoms)

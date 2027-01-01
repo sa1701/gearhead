@@ -53,3 +53,10 @@ def test_the_run_that_is_explained_is_the_run_that_was_shown(monkeypatch):
     monkeypatch.setattr(car_explain, "explanation", lambda result: explained.append(result) or "ok")
     client.post("/api/car/explain", json={"symptoms": ["gauge_wrong"], "seed": shown["seed"]})
     assert explained[0].log == shown["log"]
+
+
+def test_a_symptom_repeated_many_times_counts_once():
+    once, many = ({"fault": "fan_motor_dead", "seed": 5, "symptoms": ["hot_when_slow"] * n} for n in (1, 600))
+    reply = client.post("/api/car/diagnose", json=many)
+    assert reply.status_code == 200
+    assert reply.json() == client.post("/api/car/diagnose", json=once).json()
