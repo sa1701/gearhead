@@ -4,7 +4,9 @@
 > grounded in real workshop manuals (with diagrams). GCC-focused.
 > Built by Seif Ali — car guy, CS student.
 
-**Status:** ⏸️ PARKED 2026-06-11 — Steps 1–5 done and working; API credit ran out, Seif chose to pause rather than top up or switch to Ollama.
+**This is the original design and early build log, kept for history. It stops in June 2026. README.md describes the project as it is now.**
+
+**Status on 2026-06-11:** parked. Steps 1–5 done and working; API credit ran out, Seif chose to pause rather than top up or switch to Ollama.
 
 **To resume:** (1) add Anthropic credit OR build the free `OllamaProvider` (Phase 2, designed-for swap); (2) `python run_app.py` → http://127.0.0.1:8000; (3) finish the Fix Database: `python build_fixdb.py` (~$0.40 on Haiku, checkpoints every batch, resumes automatically). Next-level order locked by Seif: Fix DB → diagram cropping → hybrid routing → garage log → voice mode.
 **Hero car:** Nissan Patrol (most common GCC vehicle; global model = clean English manuals available)
