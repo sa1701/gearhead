@@ -1,4 +1,4 @@
-"""What GEARHEAD knows about codes 13 and 28 on the Patrol Y61.
+"""What GEARHEAD knows about codes 13, 28 and 33 on the Patrol Y61.
 
 Every check, limit and page comes from the EC section of the workshop manual. Pages
 are PDF pages, the same numbering the rest of the app cites; the printed page number
@@ -17,6 +17,7 @@ HOT_CAP_WARNING = "Never open the radiator cap while the engine is hot. Let it c
 CODES = {
     13: "Coolant temperature sensor signal out of range",
     28: "Engine overheating",
+    33: "Charge air temperature sensor signal out of range",
 }
 
 
@@ -66,6 +67,9 @@ CHECKS: dict[str, Check] = {
     "sensor_kohm_at_90c": Check("Coolant sensor resistance at 90 °C", 84, 20, 0.230, 0.266, "kΩ"),
     "sensor_supply_v": Check("5 V supply at the coolant sensor plug", 83, 6, 4.5, 5.5, "V"),
     "sensor_ground_continuity": Check("Coolant sensor ground wire is unbroken", 83, 6),
+    "charge_sensor_kohm_at_20c": Check("Charge air sensor resistance at 20 °C", 127, 8, 2.1, 2.9, "kΩ"),
+    "charge_supply_v": Check("5 V supply at the charge air sensor plug", 126, 6, 4.5, 5.5, "V"),
+    "charge_ground_continuity": Check("Charge air sensor ground wire is unbroken", 126, 6),
 }
 
 CAUSES: dict[str, Cause] = {
@@ -98,4 +102,10 @@ CAUSES: dict[str, Cause] = {
                            "Repair the sensor supply wire", 83, 13, ("sensor_supply_v",)),
     "sensor_ground": Cause("Broken ground wire at the coolant sensor", "repair_sensor_ground",
                            "Repair the sensor ground wire", 83, 13, ("sensor_ground_continuity",)),
+    "charge_sensor": Cause("Failed charge air temperature sensor", "replace_charge_sensor",
+                           "Replace the charge air temperature sensor", 127, 33, ("charge_sensor_kohm_at_20c",)),
+    "charge_supply": Cause("Broken supply wire to the charge air sensor", "repair_charge_supply",
+                           "Repair the charge air sensor supply wire", 126, 33, ("charge_supply_v",)),
+    "charge_ground": Cause("Broken ground wire at the charge air sensor", "repair_charge_ground",
+                           "Repair the charge air sensor ground wire", 126, 33, ("charge_ground_continuity",)),
 }

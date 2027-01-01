@@ -31,7 +31,8 @@ from .metrics import wilson_interval
 
 LISTED = ["fan_supply_open", "fan_relay_dead", "fan_signal_open", "fan_motor_wire_open", "fan_motor_dead",
           "coolant_leak", "cap_weak", "thermostat_stuck", "radiator_blocked", "head_gasket",
-          "sensor_reads_hot", "sensor_open", "sensor_supply_open", "sensor_ground_open"]
+          "sensor_reads_hot", "sensor_open", "sensor_supply_open", "sensor_ground_open",
+          "charge_sensor_open", "charge_supply_open", "charge_ground_open"]
 UNLISTED = ["water_pump_slip", "ecm_fan_driver_dead"]
 GROUPS = ["clear", "subtle", "intermittent", "two faults", "not on its list", "healthy"]
 

@@ -38,7 +38,7 @@
 <main>
   <a href="/">Back to GEARHEAD</a>
   <h1>Hide a fault. Watch GEARHEAD find it.</h1>
-  <p class="lead">This is a simulated Patrol cooling system, not a real car. GEARHEAD only sees the readings. It never sees which fault you picked.</p>
+  <p class="lead">This is a simulated Patrol cooling system and charge air sensor, not a real car. GEARHEAD only sees the readings. It never sees which fault you picked.</p>
   <form id="form">
     <label>Fault to hide<select id="fault"><option value="random">Surprise me</option></select></label>
     <label class="wide">What would the owner say? (optional)<textarea id="complaint" rows="2" maxlength="500" placeholder="It gets hot in traffic but cools down once I am moving"></textarea></label>
@@ -80,7 +80,7 @@ async function hear(complaint) {
   $("heard").textContent = "Reading what the owner said.";
   const h = await post("/api/car/hear", { complaint });
   if (!h.about_cooling) {
-    $("heard").textContent = "That does not sound like a cooling problem. This page only knows engine overheating and the coolant temperature sensor.";
+    $("heard").textContent = "That does not sound like a cooling problem. This page can only listen for engine overheating and the coolant temperature sensor.";
     return null;
   }
   $("heard").textContent = !h.understood ? "The local AI is off, so the checks run in the usual order."

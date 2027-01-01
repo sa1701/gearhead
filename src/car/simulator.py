@@ -1,12 +1,12 @@
-"""A simulated Nissan Patrol Y61 cooling system with a hidden fault.
+"""A simulated Nissan Patrol Y61 cooling system and charge air sensor with a hidden fault.
 
 Faults change physical quantities (resistance, voltage, heat flow, coolant level).
 Codes and readings are then worked out from those quantities. Nothing here says
 which test finds which fault: that knowledge lives in knowledge.py, and the two
 files do not import each other.
 
-From the manual (EC section, PDF pages 81 to 84 and 115 to 123): the sensor
-resistance and voltage table, thermostat opening temperature, cap relief pressure
+From the manual (EC section, PDF pages 81 to 84, 115 to 123 and 124 to 127): the two
+sensors' shared resistance and voltage table, thermostat opening temperature, cap relief pressure
 and leak test pressure. Heat flows, the code thresholds and how badly each fault
 behaves are ASSUMPTIONS chosen to be plausible. They are not measured from a car,
 so a good score here does not show that GEARHEAD works on a real one.
@@ -60,6 +60,9 @@ REPAIRS = {
     "replace_coolant_sensor": ("sensor_open", "sensor_reads_hot"),
     "repair_sensor_supply": "sensor_supply_open",
     "repair_sensor_ground": "sensor_ground_open",
+    "replace_charge_sensor": "charge_sensor_open",
+    "repair_charge_supply": "charge_supply_open",
+    "repair_charge_ground": "charge_ground_open",
 }
 
 
@@ -79,6 +82,9 @@ DEMO_FAULTS = {
     "sensor_open": "Dead coolant sensor",
     "sensor_supply_open": "Broken sensor supply wire",
     "sensor_ground_open": "Broken sensor ground wire",
+    "charge_sensor_open": "Dead charge air temperature sensor",
+    "charge_supply_open": "Broken charge air sensor supply wire",
+    "charge_ground_open": "Broken charge air sensor ground wire",
     "water_pump_slip": "Worn water pump (GEARHEAD has not been taught this)",
     "ecm_fan_driver_dead": "Faulty engine computer (GEARHEAD has not been taught this)",
     "none": "Nothing wrong",
@@ -136,6 +142,8 @@ class SimulatedCar:
         extra_heat = 15.0 * now.get("head_gasket", 0)
 
         temp, peak_seen, codes = 60.0, 0.0, set()
+        if now.keys() & {"charge_sensor_open", "charge_supply_open", "charge_ground_open"}:
+            codes.add(33)          # an open circuit holds the signal at 5 V
         steps = 20 * 60 // STEP_S
         for i in range(steps):
             volts = self.__sensor_volts(now, temp)
@@ -203,6 +211,12 @@ class SimulatedCar:
             return round(abs(noise(0.05, 0.03)) if "sensor_supply_open" in broken else noise(SUPPLY_V, 0.05), 2)
         if test_id == "sensor_ground_continuity":
             return "sensor_ground_open" not in broken
+        if test_id == "charge_sensor_kohm_at_20c":
+            return 9999.0 if "charge_sensor_open" in broken else round(sensor_kohm(20) * noise(1, 0.01), 2)
+        if test_id == "charge_supply_v":
+            return round(abs(noise(0.05, 0.03)) if "charge_supply_open" in broken else noise(SUPPLY_V, 0.05), 2)
+        if test_id == "charge_ground_continuity":
+            return "charge_ground_open" not in broken
         raise KeyError(f"This car has no test called {test_id!r}")
 
     # --- hidden state ---
