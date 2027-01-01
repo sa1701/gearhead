@@ -20,8 +20,7 @@ from collections import defaultdict
 from src.ai import get_gate_provider, get_provider
 from src.brain import diagnose, feature, subject
 from src.brain.diagnose import _retrieve
-from src.brain.feature import (could_be_on_a_2000_car, is_newer_equipment, name_feature, named_in_manual,
-                               parse_era)
+from src.brain.feature import could_be_on_a_2000_car, name_feature, named_in_manual, parse_era
 from src.brain.gate import covers, covers_before_feature_check
 from src.library.wording import in_manual_words
 
@@ -88,12 +87,11 @@ def run(limit: int | None = None, car: str = CAR, holdout: bool = False) -> None
         feature = features[row["id"]]
         in_manual = named_in_manual(feature, car) if feature else None
         reply = None
-        by_rule = in_manual is False and is_newer_equipment(feature, car)
-        if in_manual is False and not by_rule:
+        if in_manual is False:
             stay_cool()
             reply = could_be_on_a_2000_car(feature, brain)
         record = {**row, "feature": feature, "in_manual": in_manual, "era_reply": reply,
-                  "missing": by_rule or (reply is not None and parse_era(reply) == "no")}
+                  "missing": reply is not None and parse_era(reply) == "no"}
         if holdout:
             hits, _ = _retrieve(row["question"], car, brain=None, final=ONE_SHOT_CHUNKS)
             record["declined_before"] = not covers_before_feature_check(row["question"], car, hits, brain)
