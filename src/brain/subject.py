@@ -18,6 +18,7 @@ from ..ai.provider import AIProvider
 from ..config import settings
 from ..library.rerank import rerank
 from ..library.search import search
+from ..library.wording import in_manual_words
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +82,7 @@ def subject_score(subject: str, car: str) -> float:
     """How well the best manual chunk matches the subject, 0 to 1. 0 if nothing can be scored."""
     if not subject:
         return 0.0
+    subject = in_manual_words(subject, car)
     best = rerank(subject, search(subject, n=SUBJECT_POOL, car=car), top_n=1)
     return best[0].get("rerank_score", 0.0) if best else 0.0
 

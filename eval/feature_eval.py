@@ -16,7 +16,7 @@ from collections import defaultdict
 
 from src.ai import get_gate_provider, get_provider
 from src.brain.diagnose import _retrieve
-from src.brain.feature import could_be_on_a_2000_car, name_feature, parse_era, words_in_manual
+from src.brain.feature import could_be_on_a_2000_car, name_feature, named_in_manual, parse_era
 from src.brain.gate import covers_before_feature_check
 
 from .gpu_guard import stay_cool
@@ -79,7 +79,7 @@ def run(limit: int | None = None, car: str = CAR, holdout: bool = False) -> None
 
     for row in pending(questions, out):
         feature = features[row["id"]]
-        in_manual = words_in_manual(feature, car) if feature else None
+        in_manual = named_in_manual(feature, car) if feature else None
         reply = None
         if in_manual is False:
             stay_cool()

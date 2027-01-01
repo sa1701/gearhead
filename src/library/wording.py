@@ -1,0 +1,168 @@
+"""The manual's own words: what it calls a part, and what owners call the same part.
+
+Each manual uses one name for a part. Owners use another: "handbrake" finds nothing in a
+manual that says "parking brake", so the question was searched badly and then refused.
+
+NAMES groups the names people use for one part. Nothing here says which name is right.
+An owner's word is swapped only when this manual never uses it and does use another name
+from the same group, so the same list works for a manual written in British English.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from functools import lru_cache
+
+from .search import all_texts
+
+NAMES: tuple[tuple[str, ...], ...] = (
+    # brakes, steering, suspension
+    ("parking brake", "handbrake", "hand brake", "emergency brake", "e-brake", "park brake"),
+    ("disc", "disk"),
+    ("rotor", "brake disc", "brake disk"),
+    ("tie-rod", "tie rod", "track rod", "steering rod"),
+    ("steering damper", "steering stabiliser", "steering stabilizer"),
+    ("stabilizer bar", "stabiliser bar", "sway bar", "anti-roll bar", "anti roll bar", "antiroll bar"),
+    ("stabilizer", "stabiliser"),
+    ("shock absorber", "shockie", "shocky", "shocker", "damper strut"),
+    ("coil spring", "suspension spring"),
+    ("panhard rod", "panhard bar", "track bar"),
+    ("steering gear", "steering box"),
+    ("tire", "tyre"),
+    ("road wheel", "rim", "alloy wheel", "alloys"),
+    ("wheel nut", "lug nut"),
+    # body
+    ("hood lock", "bonnet lock", "bonnet catch", "bonnet latch", "hood latch", "hood catch", "bonnet release", "hood release"),
+    ("hood", "bonnet"),
+    ("fender", "mudguard", "front wing"),
+    ("windshield", "windscreen", "front glass"),
+    ("back door", "tailgate", "boot lid", "boot door", "trunk lid", "rear hatch", "barn door"),
+    ("license", "licence", "number plate", "rego plate"),
+    ("bumper", "fender bar", "bumper bar"),
+    ("weatherstrip", "door rubber", "door seal", "rubber seal"),
+    ("instrument panel", "dashboard", "dash board"),
+    ("glove box", "glovebox", "glove compartment"),
+    ("sunroof", "sun roof", "moonroof"),
+    ("power window", "electric window", "electrical window"),
+    ("power door lock", "central locking", "central lock"),
+    ("seat belt", "seatbelt", "safety belt"),
+    # electrical
+    ("alternator", "dynamo", "generator"),
+    ("starter motor", "starting motor", "self starter", "self motor", "starter"),
+    ("antenna", "aerial"),
+    ("turn signal", "turn indicator", "blinker", "winker", "trafficator"),
+    ("headlamp", "headlight", "head light", "head lamp"),
+    ("fog lamp", "fog light", "foglight", "foglamp"),
+    ("stop lamp", "brake light", "brake lamp", "stop light"),
+    ("tail lamp", "tail light", "taillight", "rear light"),
+    ("back-up lamp", "reverse light", "reversing light", "reverse lamp", "backup light"),
+    ("interior lamp", "interior light", "cabin light", "roof light", "room lamp", "dome light", "courtesy light"),
+    ("license lamp", "number plate light", "licence plate light", "license plate light"),
+    ("warning lamp", "warning light"),
+    ("tachometer", "rev counter", "rpm gauge", "rpm meter", "revs gauge"),
+    ("speedometer", "speedo"),
+    ("odometer", "mileage counter", "odo"),
+    ("fuel gauge", "petrol gauge", "diesel gauge"),
+    ("water temperature gauge", "temp gauge", "temperature gauge", "heat gauge"),
+    ("washer", "screen wash", "squirter"),
+    ("rear window defogger", "rear demister", "rear window demister", "rear defroster", "heated rear window", "back window heater"),
+    ("defogger", "demister"),
+    ("cigarette lighter", "cig lighter", "lighter socket"),
+    ("ascd", "cruise control"),
+    ("multi-remote", "remote fob", "key fob", "remote key"),
+    ("fusible link", "main fuse"),
+    # engine
+    ("glow plug", "heater plug", "heating plug"),
+    ("spark plug", "sparkplug"),
+    ("drive belt", "fan belt", "alternator belt", "serpentine belt", "v-belt"),
+    ("cooling fan", "radiator fan", "engine fan"),
+    ("fluid coupling", "viscous coupling", "viscous fan clutch", "fan clutch", "viscous hub", "clutch fan"),
+    ("muffler", "silencer", "exhaust box"),
+    ("catalyst", "catalytic converter", "cat converter"),
+    ("three way catalyst", "catalytic converter"),
+    ("air cleaner", "air filter"),
+    ("oil pan", "sump"),
+    ("rocker cover", "tappet cover", "valve cover", "cam cover"),
+    ("crankshaft pulley", "harmonic balancer", "crank pulley"),
+    ("cylinder head gasket", "head gasket"),
+    ("engine mounting", "engine mount"),
+    ("accelerator pedal", "gas pedal", "throttle pedal"),
+    ("accelerator", "gas pedal"),
+    ("gasoline", "petrol", "benzine"),
+    ("fuel filler cap", "petrol cap", "fuel cap", "gas cap", "diesel cap"),
+    ("fuel tank", "petrol tank", "gas tank"),
+    ("injection pump", "injector pump", "diesel pump"),
+    ("turbocharger", "turbo charger", "turbo"),
+    ("coolant", "antifreeze", "anti-freeze", "radiator water"),
+    # drivetrain
+    ("automatic transmission", "automatic gearbox", "auto gearbox", "auto box", "auto trans", "auto transmission"),
+    ("manual transmission", "manual gearbox", "manual box", "stick shift"),
+    ("transmission", "gearbox", "gear box"),
+    ("shift lever", "gear lever", "gear stick", "gearstick", "gear shifter"),
+    ("selector lever", "auto shifter"),
+    ("transfer case", "transfer box", "transfer gearbox", "t-case"),
+    ("propeller shaft", "prop shaft", "propshaft", "tail shaft", "tailshaft", "cardan shaft"),
+    ("drive shaft", "driveshaft"),
+    ("universal joint", "uni joint", "u-joint", "u joint", "spider joint", "uj"),
+    ("differential", "diff"),
+    ("free-running hub", "free running hub", "free wheeling hub", "freewheeling hub", "freewheel hub", "locking hub"),
+    ("clutch cover", "pressure plate"),
+    ("release bearing", "throw-out bearing", "throwout bearing", "thrust bearing", "thrust race"),
+    ("clutch disc", "clutch plate", "friction plate"),
+    # air conditioning
+    ("air conditioner", "aircon", "air con", "air-con", "air conditioning", "a/c", "ac"),
+    ("blower motor", "fan motor", "heater fan", "cabin fan", "ac fan", "blower fan"),
+    ("refrigerant", "ac gas", "aircon gas", "freon"),
+)
+
+
+def plain(text: str) -> str:
+    """Lower-case words with simple plurals removed, so "heated seats" finds "Heated seat"."""
+    text = unicodedata.normalize("NFKC", text)   # the PDFs store "fi" and "fl" as one character
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return " ".join(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+                    for w in words)
+
+
+@lru_cache(maxsize=4)
+def _manual_text(car: str) -> str:
+    """Each chunk twice: as it is, and with words split over a line end ("cir- cuit") joined."""
+    texts = all_texts(car)
+    joined = [re.sub(r"(?<=[A-Za-z])-\s+(?=[a-z])", "", text) for text in texts]
+    return " | ".join(f" {plain(text)} " for text in texts + joined)
+
+
+def _times_used(name: str, car: str) -> int:
+    phrase = plain(name)
+    return _manual_text(car).count(f" {phrase} ") if phrase else 0
+
+
+def words_in_manual(words: str, car: str) -> bool:
+    """True if the manual uses these words, in this order, next to each other."""
+    return _times_used(words, car) > 0
+
+
+@lru_cache(maxsize=4)
+def _swaps(car: str) -> tuple[re.Pattern | None, dict[str, str]]:
+    """Owner's word -> this manual's word, for the words this manual never uses."""
+    swaps: dict[str, str] = {}
+    for group in NAMES:
+        used = {name: _times_used(name, car) for name in group}
+        best = max(group, key=used.__getitem__)
+        if used[best]:
+            for name in group:
+                if not used[name]:
+                    swaps.setdefault(name, best)
+    if not swaps:
+        return None, {}
+    longest_first = sorted(swaps, key=len, reverse=True)
+    names = "|".join(re.escape(name) for name in longest_first)
+    return re.compile(rf"(?<![\w-])({names})(s?)(?![\w-])", re.IGNORECASE), swaps
+
+
+def in_manual_words(question: str, car: str) -> str:
+    """The question with everyday part names swapped for the ones this manual uses."""
+    pattern, swaps = _swaps(car)
+    if pattern is None:
+        return question
+    return pattern.sub(lambda m: swaps[m.group(1).lower()] + m.group(2).lower(), question)
