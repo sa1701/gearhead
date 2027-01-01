@@ -1,0 +1,69 @@
+"""The planner's sums and the fix-and-recheck loop."""
+import pytest
+
+from src.car import planner
+from src.car.knowledge import CAUSES, CHECKS
+from src.car.link import RoadTest
+from src.car.session import diagnose
+from src.car.simulator import Fault, SimulatedCar
+
+
+def test_beliefs_always_add_up_to_one():
+    beliefs = planner.start([28])
+    for check_id in CHECKS:
+        beliefs = planner.update(beliefs, check_id, ok=False)
+        assert sum(beliefs.values()) == pytest.approx(1.0)
+
+
+def test_the_stored_code_decides_where_it_looks_first():
+    beliefs = planner.start([13])
+    assert beliefs["sensor"] > 10 * beliefs["fan_motor"]
+
+
+def test_a_failed_check_raises_the_causes_it_points_to():
+    before = planner.start([28])
+    after = planner.update(before, "cap_relief_kpa", ok=False)
+    assert after["cap"] > before["cap"] and after["fan_motor"] < before["fan_motor"]
+
+
+def test_it_does_not_start_with_the_slowest_check():
+    assert planner.best_check(planner.start([28]), list(CHECKS)) != "thermostat_opening_c"
+
+
+def test_finds_and_confirms_a_dead_fan_motor():
+    result = diagnose(SimulatedCar([Fault("fan_motor_dead")], seed=4))
+    assert (result.status, result.cause) == ("fixed", "fan_motor")
+    assert result.log[-1]["confirmed"] and result.log[-1]["page"] == CAUSES["fan_motor"].page
+
+
+def test_a_healthy_car_is_left_alone():
+    result = diagnose(SimulatedCar([], seed=5))
+    assert result.status == "no_fault" and result.fixes_tried == []
+
+
+def test_a_fault_it_does_not_know_ends_in_not_sure():
+    result = diagnose(SimulatedCar([Fault("ecm_fan_driver_dead")], seed=6))
+    assert result.status == "not_sure" and result.fixes_tried == []
+
+
+class NeverCured:
+    """A car whose cap tests bad, but where no repair makes the code go away."""
+    def read_codes(self): return (28,)
+    def clear_codes(self): pass
+    def apply_fix(self, fix_id): pass
+    def road_test(self): return RoadTest((28,), 120.0)
+    def run_test(self, test_id):
+        check = CHECKS[test_id]
+        good = True if check.low is None else (check.low + check.high) / 2
+        return 30.0 if test_id == "cap_relief_kpa" else good
+
+
+def test_a_fix_that_does_not_cure_the_car_is_never_called_fixed():
+    result = diagnose(NeverCured())
+    assert result.status == "not_sure" and result.cause is None
+    assert all(not step["confirmed"] for step in result.log if step["step"] == "fix")
+
+
+def test_hot_coolant_checks_carry_a_warning():
+    for check_id in ("cap_relief_kpa", "cooling_pressure_hold_kpa", "coolant_level_ok"):
+        assert "hot" in CHECKS[check_id].warning.lower()
