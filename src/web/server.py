@@ -15,10 +15,11 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..brain.interview import DiagnosisSession
-from ..car.session import diagnose as diagnose_car
+from ..car import explain as car_explain, intake
+from ..car.session import Result, diagnose as diagnose_car
 from ..car.simulator import DEMO_FAULTS, Fault, SimulatedCar
 from ..config import settings
 from ..library.images import illustrate
@@ -72,6 +73,11 @@ def viewer():
 class CarReq(BaseModel):
     fault: str = "random"
     seed: int | None = None
+    symptoms: list[str] = []     # from /api/car/hear; they only change the order of the checks
+
+
+class ComplaintReq(BaseModel):
+    complaint: str = Field(max_length=500)
 
 
 @app.get("/car")
@@ -85,17 +91,45 @@ def car_faults():
     return [{"id": name, "name": label} for name, label in DEMO_FAULTS.items()]
 
 
-@app.post("/api/car/diagnose")
-def car_diagnose(req: CarReq):
-    """Hide a fault in a simulated car, diagnose it, and only then reveal what it was."""
+@app.post("/api/car/hear")
+def car_hear(req: ComplaintReq):
+    """Sort the owner's words into symptoms. `understood` is false when the local model is off."""
+    if not req.complaint.strip():
+        raise HTTPException(400, "Describe the problem first.")
+    heard = intake.hear(req.complaint.strip())
+    if heard is None:
+        return {"understood": False, "about_cooling": True, "symptoms": []}
+    return {"understood": True, "about_cooling": heard.about_cooling,
+            "symptoms": [{"id": s, "label": intake.SYMPTOMS[s].label} for s in heard.symptoms]}
+
+
+def _run_car(req: CarReq, seed: int) -> tuple[Result, str]:
+    """The same request and seed always give the same car and the same diagnosis."""
     if req.fault != "random" and req.fault not in DEMO_FAULTS:
         raise HTTPException(400, "Pick a fault from the list.")
-    seed = random.randrange(10**9) if req.seed is None else req.seed
+    if any(s not in intake.SYMPTOMS for s in req.symptoms):
+        raise HTTPException(400, "That symptom is not on the list.")
     rng = random.Random(seed)
     name = rng.choice(list(DEMO_FAULTS)) if req.fault == "random" else req.fault
     car = SimulatedCar([] if name == "none" else [Fault(name, rng.uniform(0.9, 1))], seed)
     car.road_test()
-    return {**asdict(diagnose_car(car)), "hidden_fault": DEMO_FAULTS[name], "seed": seed, "simulated": True}
+    return diagnose_car(car, choose=intake.chooser(req.symptoms)), name
+
+
+@app.post("/api/car/diagnose")
+def car_diagnose(req: CarReq):
+    """Hide a fault in a simulated car, diagnose it, and only then reveal what it was."""
+    seed = random.randrange(10**9) if req.seed is None else req.seed
+    result, name = _run_car(req, seed)
+    return {**asdict(result), "hidden_fault": DEMO_FAULTS[name], "seed": seed, "simulated": True}
+
+
+@app.post("/api/car/explain")
+def car_explain_run(req: CarReq):
+    """A plain-English summary of a run from /api/car/diagnose, found again by its seed. May be null."""
+    if req.seed is None:
+        raise HTTPException(400, "Send the seed of the run to explain.")
+    return {"explanation": car_explain.explanation(_run_car(req, req.seed)[0])}
 
 
 @app.get("/api/cars")

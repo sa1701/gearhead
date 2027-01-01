@@ -16,8 +16,11 @@
   .lead { color:var(--ink-2); max-width:60ch; }
   form { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:28px 0 8px; }
   label { flex:1 1 280px; font-size:14px; color:var(--ink-2); }
-  select, button { font:inherit; min-height:48px; border-radius:6px; }
-  select { display:block; width:100%; margin-top:6px; padding:0 12px; color:var(--ink); background:#151518; border:1px solid var(--line); }
+  select, button, textarea { font:inherit; min-height:48px; border-radius:6px; }
+  label.wide { flex-basis:100%; }
+  textarea { padding-block:10px !important; resize:vertical; }
+  #heard { color:var(--ink-2); margin-top:16px; }
+  select, textarea { display:block; width:100%; margin-top:6px; padding:0 12px; color:var(--ink); background:#151518; border:1px solid var(--line); }
   button { padding:0 24px; border:0; background:#d92b1e; color:#fff; font-weight:500; cursor:pointer; }
   button:disabled { opacity:.55; cursor:default; }
   :focus-visible { outline:2px solid #fff; outline-offset:2px; }
@@ -38,8 +41,10 @@
   <p class="lead">This is a simulated Patrol cooling system, not a real car. GEARHEAD only sees the readings. It never sees which fault you picked.</p>
   <form id="form">
     <label>Fault to hide<select id="fault"><option value="random">Surprise me</option></select></label>
+    <label class="wide">What would the owner say? (optional)<textarea id="complaint" rows="2" maxlength="500" placeholder="It gets hot in traffic but cools down once I am moving"></textarea></label>
     <button id="go">Find the fault</button>
   </form>
+  <p id="heard" role="status"></p>
   <ol id="steps" aria-live="polite"></ol>
   <section id="verdict" hidden></section>
 </main>
@@ -63,8 +68,38 @@ function row(step) {
   return li;
 }
 
-function verdict(r) {
-  const title = { fixed: "Fixed, and confirmed by driving it again", no_fault: "No fault found", not_sure: "Not sure, so no more repairs" }[r.status];
+async function post(url, body) {
+  const reply = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!reply.ok) throw new Error();
+  return reply.json();
+}
+
+// Returns the symptoms to look at first, or null when the problem is not one this page knows.
+async function hear(complaint) {
+  if (!complaint) return [];
+  $("heard").textContent = "Reading what the owner said.";
+  const h = await post("/api/car/hear", { complaint });
+  if (!h.about_cooling) {
+    $("heard").textContent = "That does not sound like a cooling problem. This page only knows engine overheating and the coolant temperature sensor.";
+    return null;
+  }
+  $("heard").textContent = !h.understood ? "The local AI is off, so the checks run in the usual order."
+    : h.symptoms.length ? `Heard: ${h.symptoms.map((s) => s.label.toLowerCase()).join(", ")}. This changes what is checked first. It does not count as proof.`
+    : "Nothing specific to go on, so the checks run in the usual order.";
+  return h.symptoms.map((s) => s.id);
+}
+
+async function explain(request) {
+  const note = el("p", "Writing a short summary.");
+  $("verdict").append(note);
+  const text = await post("/api/car/explain", request).then((r) => r.explanation, () => null);
+  if (!text) return note.remove();
+  note.textContent = text;
+  note.after(el("p", "Summary written by the local AI from the steps above."));
+}
+
+function verdict(r, complaint) {
+  const title = { fixed: "Fixed, and confirmed by driving it again", no_fault: complaint ? "No code came back, so the problem did not show itself" : "No fault found", not_sure: "Not sure, so no more repairs" }[r.status];
   const box = $("verdict");
   box.replaceChildren(el("h2", title), el("p", `The hidden fault was: ${r.hidden_fault}.`),
     el("p", `${r.checks_run.length} checks, about ${r.minutes} minutes of work (rough estimate).`));
@@ -74,16 +109,19 @@ function verdict(r) {
 fetch("/api/car/faults").then((r) => r.json()).then((all) => all.forEach((f) => $("fault").add(new Option(f.name, f.id))));
 $("form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  $("go").disabled = true; $("verdict").hidden = true; $("steps").replaceChildren();
+  $("go").disabled = true; $("verdict").hidden = true; $("steps").replaceChildren(); $("heard").textContent = "";
   try {
-    const reply = await fetch("/api/car/diagnose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fault: $("fault").value }) });
-    if (!reply.ok) throw new Error();
-    const result = await reply.json();
+    const complaint = $("complaint").value.trim();
+    const symptoms = await hear(complaint);
+    if (!symptoms) return;
+    const request = { fault: $("fault").value, symptoms };
+    const result = await post("/api/car/diagnose", request);
     const gap = Math.min(600, 9000 / result.log.length);
     for (const step of result.log) { $("steps").append(row(step)); await pause(gap); }
-    verdict(result);
-  } catch { $("steps").append(el("li", "Could not reach GEARHEAD. Check that the app is running, then try again.")); }
-  $("go").disabled = false;
+    verdict(result, complaint);
+    if (result.status === "fixed") await explain({ ...request, seed: result.seed });
+  } catch { $("steps").append(el("li", "Could not reach GEARHEAD. Check that the app is running, then try again."));
+  } finally { $("go").disabled = false; }
 });
 </script>
 </body>
