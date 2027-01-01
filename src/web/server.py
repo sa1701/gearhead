@@ -9,6 +9,7 @@ import random
 import uuid
 from dataclasses import asdict
 from pathlib import Path
+from threading import Lock
 
 import sentry_sdk
 from fastapi import FastAPI, HTTPException, Request
@@ -34,6 +35,7 @@ if settings.sentry_dsn:
     sentry_sdk.init(
         dsn=settings.sentry_dsn,
         send_default_pii=False,
+        max_request_body_size="never",     # the body is what the person typed
         traces_sample_rate=1.0,
     )
 
@@ -41,6 +43,7 @@ app = FastAPI(title="GEARHEAD")
 
 STATIC = Path(__file__).parent / "static"
 SESSIONS: dict[str, DiagnosisSession] = {}     # oldest first
+SESSIONS_LOCK = Lock()     # requests run in several threads
 MAX_SESSIONS = 200
 MAX_TEXT = 2000        # characters in one question or answer
 
@@ -167,9 +170,10 @@ def start(req: StartReq):
                        "`python ingest_manuals.py`. The fault hunt at /car works without one.")
     session = DiagnosisSession(req.problem.strip(), car=req.car)
     sid = uuid.uuid4().hex
-    SESSIONS[sid] = session
-    while len(SESSIONS) > MAX_SESSIONS:
-        SESSIONS.pop(next(iter(SESSIONS)), None)
+    with SESSIONS_LOCK:
+        SESSIONS[sid] = session
+        while len(SESSIONS) > MAX_SESSIONS:
+            SESSIONS.pop(next(iter(SESSIONS)))
     step = session.start()
     step["session_id"] = sid
     step["sections"] = len(session.sources())  # for the SOURCES mini-readout
@@ -180,7 +184,9 @@ def start(req: StartReq):
 def answer(req: AnswerReq):
     session = SESSIONS.get(req.session_id)
     if session is None:
-        raise HTTPException(404, "Session not found — start a new diagnosis.")
+        raise HTTPException(404, "This chat is no longer open. Reload the page to start a new one.")
+    if session.done:
+        raise HTTPException(409, "This diagnosis is finished. Reload the page to start a new one.")
     return session.answer(req.answer.strip())
 
 

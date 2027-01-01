@@ -27,3 +27,13 @@ def test_the_oldest_chat_is_dropped_when_there_are_too_many(monkeypatch):
     monkeypatch.setattr(server, "MAX_SESSIONS", 3)
     ids = [client.post("/api/start", json={"problem": "brakes"}).json()["session_id"] for _ in range(5)]
     assert list(server.SESSIONS) == ids[-3:]
+
+
+def test_a_finished_chat_takes_no_more_answers(monkeypatch):
+    class _Finished:
+        done = True
+        def answer(self, text): raise AssertionError("no model may run")
+
+    monkeypatch.setattr(server, "SESSIONS", {"old": _Finished()})
+    reply = client.post("/api/answer", json={"session_id": "old", "answer": "more"})
+    assert reply.status_code == 409 and "finished" in reply.json()["detail"]
