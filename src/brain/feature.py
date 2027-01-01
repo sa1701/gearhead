@@ -4,11 +4,13 @@ The page match cannot tell "electric parking brake" from "parking brake". The ma
 good pages on the second, so a question about the first scores well and used to be
 answered with repair steps for a part that is not on the car.
 
-Three steps, and the manual decides first:
+Four steps, and the manual decides first:
 1. The model copies out the part or feature in the owner's own words, qualifiers included.
 2. Code looks for those words, or the manual's name for the same part, in the manual
    text. Found means the question goes ahead.
-3. Only if they are missing, the model is asked whether a plain car built in 2000 could
+3. If they are missing, a short list catches newer equipment the model is known to get
+   wrong ("parking sensors"). It is a patch for known cases, not a general rule.
+4. Otherwise the model is asked whether a plain car built in 2000 could
    have that part. "Intercooler hose" could be, so the question goes ahead. "Electric
    parking brake" could not. Only a clear "no" declines the question.
 
@@ -23,7 +25,7 @@ import logging
 import re
 
 from ..ai.provider import AIProvider
-from ..library.wording import in_manual_words, words_in_manual
+from ..library.wording import in_manual_words, plain, words_in_manual
 
 log = logging.getLogger(__name__)
 
@@ -31,6 +33,14 @@ FEATURE_MAX_TOKENS = 40
 ERA_MAX_TOKENS = 20
 MAX_QUESTION_CHARS = 1000
 MAX_FEATURE_CHARS = 60     # a part name is a few words; anything longer is not one
+
+# Equipment the model wrongly calls normal for 2000. Only used when the manual never names it.
+NEWER_EQUIPMENT = (
+    "parking sensor", "parkies", "reversing sensor", "reverse sensor", "park distance",
+    "rain sensor", "rain sensing", "rain eye", "adblue", "diesel exhaust fluid", "diesel wee", "diesel pee", "urea",
+    "cvt", "common rail", "brake assist", "stability control", "traction control", "terrain mode", "terrain response",
+    "drive mode", "trip computer", "dual zone", "seat cooling", "cooled seat", "charging port", "charge port",
+)
 
 FEATURE_SYSTEM = """You read a car owner's question and copy out the ONE part or feature it is about.
 Use the owner's own words. Keep every word that says what type it is (electric, heated, automatic, rear).
@@ -98,6 +108,12 @@ def named_in_manual(feature: str, car: str) -> bool:
     return words_in_manual(feature, car) or words_in_manual(in_manual_words(feature, car), car)
 
 
+def is_newer_equipment(feature: str, car: str) -> bool:
+    """True if the feature is on the short list of later equipment and the manual never names it."""
+    words = f" {plain(feature)} "
+    return any(f" {plain(name)} " in words and not words_in_manual(name, car) for name in NEWER_EQUIPMENT)
+
+
 def could_be_on_a_2000_car(feature: str, brain: AIProvider) -> str:
     """The model's raw reply on whether a plain car of the manual's age could have it."""
     return _ask(brain, ERA_SYSTEM, feature, ERA_MAX_TOKENS)
@@ -109,6 +125,8 @@ def asks_about_missing_feature(problem: str, car: str, brain: AIProvider) -> boo
         feature = name_feature(problem, brain)
         if not feature or named_in_manual(feature, car):
             return False
+        if is_newer_equipment(feature, car):
+            return True
         return parse_era(could_be_on_a_2000_car(feature, brain)) == "no"
     except Exception:
         log.exception("Feature check failed; the question goes ahead.")
