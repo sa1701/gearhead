@@ -310,6 +310,7 @@ The fix changed no result on the older sets. The set was then run once
 | Symptom only (should pass) | 3 of 10 | 3 of 10 |
 
 So 2 of 30 missing features get through, down from 11. The 95% range for 28 of 30 is 79% to 98%.
+This was measured before the part-name swap below was added.
 
 - **The two that get through** are dual-zone climate control, where the model dropped the words
   "dual zone", and an electric water pump, which it thought a car from 2000 could have.
@@ -354,10 +355,18 @@ The set was run once, through the whole gate with the swap off and then on
   arm, half shaft, wing mirror, water trap, brake bias valve, UJ, clock spring and radius arm.
   The list only helps with names somebody thought of.
 - **More names were added afterwards**, including 9 of those 10 (the manual has no name that
-  matches "water trap"). Of every question on file, 17 change. Run once each with the old and
+  matches "water trap"). The wording of 17 question texts on file changes. Run once each with the old and
   new lists, 10 good questions went from declined to passed and none got worse. "Radius arm" is
   still declined. These questions had been seen, so this is not a blind score, and the table
   above stays as it was.
+- **The whole gate was then run again on every question it should refuse**, 104 in all, with the
+  longer list. These are seen questions too. 8 got through: 3 of the 60 older ones, 2 of the 30
+  in the feature check's blind set and 3 of the 14 here.
+- **The swap let one of those 8 in.** "Auto wipers on a dry windscreen" was declined 6 times out
+  of 6 without the swap and passed 6 out of 6 with it: "windshield" matches the manual's wiper
+  pages, and the model then says a car from 2000 could have automatic wipers. The word stays on
+  the list, because owners of this car do have windscreens. An AdBlue question also got through,
+  but it passes about half the time with or without the swap.
 - **The two missing features that got through** are seat cooling fans and a "rain eye" on the
   windscreen. Neither was declined with the swap off.
 
