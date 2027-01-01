@@ -8,6 +8,8 @@ is faster and cooler than switching on every question.
 Run:  python -m eval.feature_eval            # the check alone, on the sets used to build it
       python -m eval.feature_eval holdout    # the whole gate, before and after, on new questions
       python -m eval.feature_eval names      # the whole gate, with and without the part-name swap
+      python -m eval.feature_eval --set=seen      # the gate as it is now, on every question above
+      python -m eval.feature_eval --set=<name>    # the same, on gold/<name>-<car>.jsonl
 """
 from __future__ import annotations
 
@@ -130,9 +132,52 @@ def run_names(car: str = CAR) -> None:
         print(f"  right section found {name}: {sum(r[f'right_section_{name}'] for r in named)} of {len(named)}")
 
 
+def run_gate(name: str, car: str = CAR) -> None:
+    """The whole gate as it is now, on one question set. Keeps what the model said.
+
+    It resumes by question id, so delete the results file before scoring a changed gate.
+    """
+    if name == "seen":
+        questions = build_sets(car)
+        for older in ("features", "names"):
+            questions += [{**row, "id": f"{older}-{row['id']}", "group": f"{older}: {row['group']}"}
+                          for row in read_jsonl(GOLD_DIR / f"{older}-{car}.jsonl")]
+    else:
+        questions = read_jsonl(GOLD_DIR / f"{name}-{car}.jsonl")
+    if not questions:
+        raise SystemExit("No questions found.")
+    if any("should_pass" not in row for row in questions):
+        raise SystemExit(f"The {name} set does not say what should pass. Use eval.gate_eval for it.")
+    out = RESULTS_DIR / f"gate_{name}.jsonl"
+    brain, said = get_gate_provider(get_provider()), []
+    ask = brain.complete
+
+    def keep(**kwargs) -> str:
+        try:
+            said.append(ask(**kwargs))
+        except Exception as e:      # the gate lets a question through when the model fails, which is no score
+            raise SystemExit(f"The model stopped answering, so the run stopped. Finished rows are saved. {e}") from e
+        return said[-1]
+
+    brain.complete = keep
+    for row in pending(questions, out):
+        stay_cool()
+        said.clear()
+        result = _gate_result(row["question"], row.get("sections") or [], car, brain, swap=True)
+        append_jsonl(out, {**row, **result, "said": list(said)})
+    rows = read_results(out)
+    _summary(rows, "declined")
+    for row in rows:
+        if row["declined"] == row["should_pass"]:
+            print(f"  wrong: {row['id']} {row['question']} {row['said']}")
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     if "names" in sys.argv[1:]:
         sys.exit(run_names())
+    names = [a.split("=")[1] for a in sys.argv[1:] if a.startswith("--set=")]
+    if names:
+        sys.exit(run_gate(names[0]))
     numbers = [a for a in sys.argv[1:] if a.isdigit()]
     run(limit=int(numbers[0]) if numbers else None, holdout="holdout" in sys.argv[1:])

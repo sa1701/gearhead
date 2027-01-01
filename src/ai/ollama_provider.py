@@ -39,10 +39,12 @@ def _short(model: str) -> str:
 class OllamaProvider(AIProvider):
     supports_vision = False
 
-    def __init__(self, model: str | None = None, timeout: float = 600.0, num_ctx: int = 16384) -> None:
+    def __init__(self, model: str | None = None, timeout: float = 600.0, num_ctx: int = 16384,
+                 temperature: float = 0.3) -> None:
         self.model = model or settings.ollama_model
         self.timeout = timeout
         self.num_ctx = num_ctx
+        self.temperature = temperature
         self.host = settings.ollama_host.rstrip("/")
         self.last_usage = None  # token usage from the most recent call
         try:
@@ -72,7 +74,7 @@ class OllamaProvider(AIProvider):
         # leaves the answer empty. Models that never think ignore the switch.
         chat = [{"role": "system", "content": system}]
         chat += [{"role": m["role"], "content": _text_only(m["content"])} for m in messages]
-        options = {"num_predict": max_tokens, "num_ctx": self.num_ctx, "temperature": 0.3}
+        options = {"num_predict": max_tokens, "num_ctx": self.num_ctx, "temperature": self.temperature}
         if settings.ollama_num_gpu:
             options["num_gpu"] = int(settings.ollama_num_gpu)
         body = {

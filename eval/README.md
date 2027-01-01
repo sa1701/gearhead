@@ -372,6 +372,54 @@ The set was run once, through the whole gate with the swap off and then on
 - **The two missing features that got through** are seat cooling fans and a "rain eye" on the
   windscreen. Neither was declined with the swap off.
 
+### A second blind set, and two rules that were dropped
+
+After the two sections above, 8 known questions about missing features still got through. Three
+changes were written for them: gate checks at temperature 0, a short list of newer equipment
+the model gets wrong ("parking sensors", "AdBlue"), and a rule for a part the manual only has in
+another version ("electric water pump"). More everyday names were added as well.
+
+The rules were committed first. A separate model that had not seen them then wrote 100 questions
+(`gold/equipment-nissan-patrol-y61.jsonl`). The gate from before the changes and the gate with
+them each ran once:
+
+| Group | Before | After |
+|---|---|---|
+| Missing feature, declined (should be) | 33 of 40 | 33 of 40 |
+| Real powered equipment, wrongly declined | 5 of 20 | 3 of 20 |
+| Everyday part name, wrongly declined | 3 of 25 | 4 of 25 |
+| Plain symptom, wrongly declined | 0 of 15 | 0 of 15 |
+
+- **The new rules caught nothing extra.** They fired on 2 questions, and the old gate declined
+  both without them. The 95% range for 33 of 40 is 68% to 91%.
+- **The gain is small, and it came from the names.** An electric mirror and an electric seat now
+  pass. Good questions wrongly refused went from 8 to 7 of 60, which could be chance.
+- **The everyday name that got worse was chance.** The swap left its wording alone. Its page score
+  moved between 0.097 and 0.120 over repeated runs, either side of the 0.1 cut-off. So the gate can
+  still change its mind on a borderline question, even with the model at temperature 0.
+- **Both rules were removed.** The list fired on nothing here, and code reviews showed that each
+  could refuse real parts: an electric starter, vented brake discs, and even "four wheel drive
+  mode". On the older sets the list had caught 8 missing features, so those can get through again.
+- **What stays** is temperature 0 and the extra names. Three names were corrected afterwards
+  ("auto window", "condenser fan" and "auto hub" now keep their meaning), and a seat warmer is
+  now a heated seat.
+- **The "after" column scores the gate before those edits**, with both rules still in. It was not
+  run again on the final version, because this set is now seen data.
+- **7 of the 40 still get through:** tunnel headlights, an electric park brake, tyre pressure
+  sensors, wheel-spin braking, stop-start, a self-dimming mirror and hill hold. Most describe the
+  feature without naming it, so a list of names would not catch them.
+
+**Older questions, run again on the version that ships** (`--set=seen`, 445 questions, none of them
+new to us). The limit was fixed before the run: at most 8 good questions refused by the feature check.
+
+- It refused 5 of 341 good questions, all from the first set of 112.
+- The whole gate declined 46 of the 341. 27 of those mention another vehicle as well as this car.
+- It declined 96 of the 104 questions it should refuse. The 8 that got through are the same 8 as
+  before these changes: two price questions, parking sensors, an electric water pump, auto wipers,
+  seat fans, AdBlue and rain-sensing wipers.
+- The run was interrupted once when the local model server stopped. Answers recorded without the
+  model were removed and asked again, and the script now stops by itself if that happens.
+
 ### The other-vehicle check
 
 A question that names another make or model is now declined before the score is read
@@ -663,6 +711,8 @@ python -m eval.gate_eval passing holdout   # the same, on 48 questions written a
 python -m eval.feature_eval            # the feature check on every older set. Short model calls
 python -m eval.feature_eval holdout    # the whole gate on 64 questions written blind
 python -m eval.feature_eval names      # the whole gate on 50 everyday-name questions, swap off and on
+python -m eval.feature_eval --set=equipment   # the whole gate on 100 questions about equipment, names and symptoms
+python -m eval.feature_eval --set=seen   # the whole gate on every older question, to catch new mistakes
 python -m eval.grounding_eval          # hours on a laptop CPU, resumes if stopped
 python -m eval.grounding_eval holdout --tag=split   # 60 questions the main run never used
 python -m eval.report              # writes results/summary.json and results/REPORT.md
