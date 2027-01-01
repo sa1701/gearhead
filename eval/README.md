@@ -634,7 +634,8 @@ file per pipeline (`grounding.jsonl` for `expand`, `grounding_rerank.jsonl` for
 ## Finding a hidden fault on a simulated car
 
 `python -m eval.car_eval 200 --seed=2027` hides faults in a simulated Patrol cooling
-system and scores the whole loop: read codes, check, repair, drive again. It uses no model.
+system (codes 13 and 28) or charge air sensor circuit (code 33) and scores the whole loop:
+read codes, check, repair, drive again. It uses no model.
 
 **Read this first.** The simulator and the knowledge have the same author, and the heat
 numbers and check times are assumptions. These scores compare methods with each other.
@@ -642,14 +643,26 @@ They do not show that it works on a real car.
 
 | 200 cars per row | Planner right | Said fixed but was not | Median minutes |
 |---|---|---|---|
-| One clear fault | 100% | 0% | 30 |
-| One mild fault | 100% | 0% | 23 |
-| A fault that comes and goes | 86% | 0% | 71 |
-| Two faults at once | 92% | 8% | 48 |
-| A fault it was never taught (right = no repair) | 100% | 0% | 350 |
+| One clear fault | 100% | 0% | 23 |
+| One mild fault | 100% | 0% | 20 |
+| A fault that comes and goes | 91% | 0% | 45 |
+| Two faults at once | 92% | 7% | 47 |
+| A fault it was never taught (right = no repair) | 100% | 0% | 326 |
+
+Adding code 33 made the mix of faults easier, because its checks are short, so this table
+cannot be compared with older ones. Two changes were tested with the same faults on both sides:
+
+- **Only run checks that could explain the code.** On 1,000 cars with a fault that comes and
+  goes, the median fell from 45 to 38 minutes, and right answers stayed level (89.7% and 88.9%).
+  For a fault it was never taught, the median fell from 390 to 326 minutes.
+- **Look a third or fourth time when it is cheap** (under 200 minutes in total). On the same
+  1,000 cars right answers rose from 88.9% to 93.0%, and the median stayed at 38 minutes.
+
+An unknown fault still costs over five hours of checks before GEARHEAD gives up. Taking the
+checks in the manual's order is no less accurate than the planner. The planner saves time.
 
 What the owner says changes the order of the checks and never counts as proof. Told one
-symptom that does not fit the fault, the planner scored the same in every row.
+symptom that does not fit the fault, the planner scored within one point in every row.
 
 `python -m eval.car_ai_eval words|explain|picker` tests the local model (qwen3:8b):
 
