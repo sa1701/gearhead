@@ -36,3 +36,10 @@ def search(query: str, n: int = 5, car: str | None = None) -> list[dict]:
             }
         )
     return hits
+
+
+def all_texts(car: str) -> list[str]:
+    """Every manual chunk for a car, as plain text. For exact word lookups."""
+    client = chromadb.PersistentClient(path=str(settings.chroma_dir))
+    col = client.get_or_create_collection(COLLECTION)
+    return col.get(where={"car": car}, include=["documents"])["documents"]

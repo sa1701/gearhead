@@ -4,7 +4,7 @@ A small local model will write confident repair steps for a part this car does n
 even have. The reranker already scores how well each chunk answers the question, so
 a low best score means one of two things: the manual does not cover it, or the
 question is too vague to match to a page. Either way the right move is the same:
-say so and ask for more detail, before any model call.
+say so and ask for more detail, before the model writes an answer.
 
 On the eval set a threshold of 0.1 stops 28 of 30 unanswerable questions. It also
 stops 17 of 112 answerable ones, most of them one-line complaints such as
@@ -13,12 +13,16 @@ stops 17 of 112 answerable ones, most of them one-line complaints such as
 A low score cannot tell a vague complaint about a part this car has from a question
 about a part it does not have. So a question the score would decline gets a second
 look (see subject.py): the model names the part, and the part is looked up in the manual.
+
+A high score is not enough either: a feature this car lacks can match the pages of a part
+it has. So a question that would go ahead gets a last check too (see feature.py).
 """
 from __future__ import annotations
 
 from ..ai.provider import AIProvider
 from ..config import settings
 from .about import is_about_another_vehicle
+from .feature import asks_about_missing_feature
 from .subject import name_subject, subject_is_in_manual
 from .vehicles import other_vehicle_named
 
@@ -48,8 +52,8 @@ def manual_covers(hits: list[dict]) -> bool:
     return max(scores) >= settings.gate_min_score
 
 
-def covers(problem: str, car: str, hits: list[dict], brain: AIProvider) -> bool:
-    """True if the brain should go on to reason about this question.
+def covers_before_feature_check(problem: str, car: str, hits: list[dict], brain: AIProvider) -> bool:
+    """The page match and the other-vehicle check, without the feature check.
 
     A question about a different vehicle is declined first, however well it matches
     a page, because every manual has pages on the same common jobs. When a question
@@ -65,3 +69,14 @@ def covers(problem: str, car: str, hits: list[dict], brain: AIProvider) -> bool:
     if not hits or settings.gate_subject_min_score <= 0:
         return False
     return subject_is_in_manual(name_subject(problem, brain), car)
+
+
+def covers(problem: str, car: str, hits: list[dict], brain: AIProvider) -> bool:
+    """True if the brain should go on to reason about this question.
+
+    A good page match is not enough on its own: "electric parking brake" matches the
+    parking brake pages. So a question that would go ahead gets one last check that the
+    car has the feature it asks about (see feature.py).
+    """
+    return (covers_before_feature_check(problem, car, hits, brain)
+            and not asks_about_missing_feature(problem, car, brain))

@@ -11,6 +11,7 @@ from ..config import settings
 from ..library.fixdb import search_fixes
 from ..library.rerank import rerank
 from ..library.search import search
+from ..library.wording import in_manual_words
 from .gate import NOT_FOUND_MESSAGE, covers
 
 SYSTEM = """You are GEARHEAD, a master automotive technician assistant.
@@ -106,12 +107,14 @@ def _retrieve(problem: str, car: str, brain: AIProvider,
 
     Default ("rerank"): search wide with the owner's own words, then a local
     cross-encoder re-orders the candidates. On the eval set this puts the right
-    page in the top 6 more often than query expansion, with no model call.
+    page in the top 6 more often than query expansion, with no model call. Everyday part
+    names are first swapped for the ones this manual uses (see wording.py).
     """
     if settings.retrieval == "expand":
         return _retrieve_expanded(problem, car, brain, per_query, final)
     pool = max(settings.rerank_pool, final)
-    return rerank(problem, search(problem, n=pool, car=car), top_n=final), [problem]
+    query = in_manual_words(problem, car)
+    return rerank(query, search(query, n=pool, car=car), top_n=final), [query]
 
 
 def _retrieve_expanded(problem: str, car: str, brain: AIProvider,

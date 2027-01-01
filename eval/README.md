@@ -84,6 +84,35 @@ choosing the design (70% and 70%).
 
 The old path is still there: set `GEARHEAD_RETRIEVAL=expand`.
 
+### Second round, January 2027: nothing beat the current search
+
+The labels were corrected after the table above, and the current search now scores 71% at
+page@6 on the same 112 questions. Ideas were compared on one half (56 questions, where the
+current search gets 68%). Only the best one was then run on the other half.
+
+| Change (first half) | page@6 | Kept? |
+|---|---|---|
+| Larger rerankers over 40 or 80 candidates (gte-modernbert, mxbai-base, bge-v2-m3) | 64% to 70% | No |
+| The same rerankers on a MiniLM shortlist, or fused with it (17 variants in all) | 64% to 75% | No. Best of many, p = 0.22 |
+| Page headings added to each chunk, 80 candidates, one result per page | 75% | Went to the second half |
+
+On the unseen half the last one scored 71% against 75% for the current search. Over all 112
+it gained 8 questions and lost 6 (p = 0.79), so it was dropped. It did raise page@20 from
+80% to 87%, which may matter to a model that reads 20 chunks.
+
+Adding the neighbouring pages was ruled out without running the model. On the first half the
+right page is already in the one-shot context for 89% of questions, counting the Fix DB.
+Pages beside the best one or two matches left that at 89%, and beside all six made it 93%.
+The gold pages come from the same Fix DB, so the 89% is flattering.
+
+Why questions miss (18 in the first half): about a third land one page away from the gold
+page, and several are too vague to have one right page ("My Patrol won't start"). For about
+half, the page was not among the 40 candidates.
+
+MiniLM's scores depend on the batch, by up to 0.19 on one question, because the model is
+quantized. Changing the batch size left page@6 the same, but the gate threshold would need
+checking again before changing it in the app.
+
 ## Coverage gate results
 
 The first answer runs showed the local model (qwen2.5 7B) does not hold the safety
@@ -171,6 +200,20 @@ What this means: the reranker score measures whether the text matches a page. It
 does not measure whether the car has the part. Telling "vague but covered" from
 "not on this car" needs a reader that understands the question.
 
+### Does the interview ask when a complaint is vague?
+
+Yes. `python -m eval.ask_eval` runs the interview's first turn with qwen3:8b and the gate
+switched off. It asked a question on 48 of 48 complaints (24 vague, 24 specific).
+
+What it asks is the weak part. Read by one person, about 5 of the first 24 questions repeated
+what the owner had just said ("turn key and just a click then nothing" got "does the engine
+crank?"), and one asked a clutch owner about an automatic gearbox.
+
+Telling it in the prompt not to repeat the owner did not help. On 18 new complaints, read
+without knowing which prompt wrote which, 8 pairs were word for word the same and the two
+clearly bad questions both came from the new prompt. It was undone. The run was stopped by a
+time limit before the last 6.
+
 ### The subject check
 
 The local model is poor at judging whether the manual covers a question, so it is
@@ -236,6 +279,98 @@ The gate is much weaker on fresh questions than the first set suggested:
   a symptom instead of a part ("engine tapping", "cold start smoke"), or a part under a
   name the manual does not use ("handbrake", "headlights").
 - With 17, 9 and 11 questions these counts are rough, but the direction is clear.
+
+### The feature check
+
+The held-out answers showed what the gate missed: features this car does not have that sound
+like parts it does have. "Electric parking brake" matches the parking brake pages, so the
+page score passed it and no later check ran.
+
+`src/brain/feature.py` now looks at every question that would go ahead. The model copies out
+the part in the owner's own words, and code looks for those words in the manual. If they are
+missing, the model is asked whether a plain car built in 2000 could have that part. Only a
+clear "no" declines the question.
+
+The pass mark was set before the first run: at most 10% of unanswerable questions through the
+gate, and at most 3% of good questions newly declined. On the questions used to build it
+6 of 271 are newly declined (`python -m eval.feature_eval`), and 4 of 60 get through the whole
+gate. The 4 of 60 joins that run with the stored results of the older gate checks.
+
+`gold/features-nissan-patrol-y61.jsonl` holds 64 questions written by a separate model that
+had not seen the rule. They were written while the rule was still being scored on the older
+sets, and not read until it was committed. Their author reported that the PDF text stores "fl"
+as one character and splits words over lines, so the word lookup was fixed before the commit.
+The fix changed no result on the older sets. The set was then run once
+(`python -m eval.feature_eval holdout`):
+
+| Declined by the whole gate | Before | With the feature check |
+|---|---|---|
+| Feature this car lacks (should be declined) | 19 of 30 | 28 of 30 |
+| Real part (should pass) | 6 of 24 | 6 of 24 |
+| Symptom only (should pass) | 3 of 10 | 3 of 10 |
+
+So 2 of 30 missing features get through, down from 11. The 95% range for 28 of 30 is 79% to 98%.
+This was measured before the part-name swap below was added.
+
+- **The two that get through** are dual-zone climate control, where the model dropped the words
+  "dual zone", and an electric water pump, which it thought a car from 2000 could have.
+- **The cost is on named functions.** All 5 new mistakes on the 112 specific symptoms are real
+  parts under a name the manual does not use, such as "intercooler fan" and "fresh
+  air/recirculate setting". The blind set had no new mistakes, but it has only 34 good questions.
+- **The older checks turn away 9 of 34 good questions**, 5 of them for everyday names:
+  "handbrake", "heater plugs", "dynamo", "bonnet catch" and "aerial". This is now the gate's
+  biggest known fault.
+- **A first wording failed.** Asked whether the part was "the same" as an ordinary part or
+  "different", the model said "same" nearly every time and stopped only 6 of 30.
+- **It costs time.** Before, a good page match needed no model call. Now every question that
+  goes ahead needs one or two: about 0.7 s for one and 3 s for two, timed on a few questions
+  with the model loaded. With a separate gate model the two models may have to swap, and one
+  load took about 8 s.
+- The year 2000 is written into the prompt. A much newer car needs its own year.
+- This scores the gate, not finished answers. "Missing" means the words are not in the manual
+  text, not that someone checked the car.
+
+### Everyday part names
+
+Owners say "handbrake" and the manual says "parking brake". `src/library/wording.py` holds
+groups of names for the same part. An owner's word is swapped only when this manual never uses
+it and does use another name from the group. The swap needs no model.
+
+`gold/names-nissan-patrol-y61.jsonl` holds 50 questions from a separate model that had not seen
+the list: 36 use an everyday name for a real part, and 14 ask about a feature this car lacks.
+The set was run once, through the whole gate with the swap off and then on
+(`python -m eval.feature_eval names`):
+
+| | Swap off | Swap on |
+|---|---|---|
+| Everyday name for a real part, wrongly declined | 17 of 36 | 10 of 36 |
+| Right manual section in the top 6 | 33 of 36 | 34 of 36 |
+| Missing feature, declined (should be) | 12 of 14 | 12 of 14 |
+
+- **The swap fixed 5 of the 7, not all 7.** The other two (a sump, and a viscous fan hub) had
+  no word swapped. Asked 8 more times each, both scored the same with the swap off and on. They
+  passed because the gate model does not always give the same reply.
+- **Nothing got worse**, but each question was run once, so a change of one or two is noise.
+- **All 10 still declined use a name that was not on the list**: cubby hole, gudgeon pin, drop
+  arm, half shaft, wing mirror, water trap, brake bias valve, UJ, clock spring and radius arm.
+  The list only helps with names somebody thought of.
+- **More names were added afterwards**, including 9 of those 10 (the manual has no name that
+  matches "water trap"). The wording of 17 question texts on file changes. Run once each with the old and
+  new lists, 10 good questions went from declined to passed and none got worse. "Radius arm" is
+  still declined. These questions had been seen, so this is not a blind score, and the table
+  above stays as it was.
+- **The whole gate was then run again on every question it should refuse**, 104 in all, with the
+  longer list. These are seen questions too. 8 got through: 3 of the 60 older ones, 2 of the 30
+  in the feature check's blind set and 3 of the 14 here.
+- **The swap let one of those 8 in.** "Auto wipers on a dry windscreen" was declined 6 times out
+  of 6 without the swap and passed 6 out of 6 with it: "windshield" matches the manual's wiper
+  pages, and the model then says a car from 2000 could have automatic wipers. The word stays on
+  the list, because owners of this car do have windscreens. An AdBlue question also got through,
+  but it passes about half the time with or without the swap.
+- **The feature check's 2 of 30 are not the same two as before.** The electric water pump still gets
+  through. Dual-zone climate control is now declined, and the auto wipers took its place.
+- **The two missing features that got through** are seat cooling fans and a "rain eye" on the
+  windscreen. Neither was declined with the swap off.
 
 ### The other-vehicle check
 
@@ -525,6 +660,9 @@ python -m eval.gate_eval subject holdout   # the same, on 37 questions never use
 python -m eval.gate_eval vehicles      # the other-vehicle check on every question set. No model call
 python -m eval.gate_eval passing       # the whole gate on 48 questions that mention two vehicles
 python -m eval.gate_eval passing holdout   # the same, on 48 questions written after the which-vehicle check was frozen
+python -m eval.feature_eval            # the feature check on every older set. Short model calls
+python -m eval.feature_eval holdout    # the whole gate on 64 questions written blind
+python -m eval.feature_eval names      # the whole gate on 50 everyday-name questions, swap off and on
 python -m eval.grounding_eval          # hours on a laptop CPU, resumes if stopped
 python -m eval.grounding_eval holdout --tag=split   # 60 questions the main run never used
 python -m eval.report              # writes results/summary.json and results/REPORT.md
@@ -536,3 +674,54 @@ Set `GEARHEAD_OLLAMA_NUM_GPU=0` to force the model onto the CPU.
 `grounding_eval` tests whichever pipeline `GEARHEAD_RETRIEVAL` selects and writes one
 file per pipeline (`grounding.jsonl` for `expand`, `grounding_rerank.jsonl` for
 `rerank`), so a baseline run and a rerank run never mix.
+
+## Finding a hidden fault on a simulated car
+
+`python -m eval.car_eval 200 --seed=2027` hides faults in a simulated Patrol cooling
+system (codes 13 and 28) or charge air sensor circuit (code 33) and scores the whole loop:
+read codes, check, repair, drive again. It uses no model.
+
+**Read this first.** The simulator and the knowledge have the same author, and the heat
+numbers and check times are assumptions. These scores compare methods with each other.
+They do not show that it works on a real car.
+
+| 200 cars per row | Planner right | Said fixed but was not | Median minutes |
+|---|---|---|---|
+| One clear fault | 100% | 0% | 23 |
+| One mild fault | 100% | 0% | 20 |
+| A fault that comes and goes | 94% | 0% | 45 |
+| Two faults at once | 92% | 7% | 47 |
+| A fault it was never taught (right = no repair) | 100% | 0% | 248 |
+
+Adding code 33 made the mix of faults easier, because its checks are short, so this table
+cannot be compared with older ones. Three changes were tested with the same faults on both sides:
+
+- **Only run checks that could explain the code.** On 1,000 cars with a fault that comes and
+  goes, the median fell from 45 to 38 minutes, and right answers stayed level (89.7% and 88.9%).
+  For a fault it was never taught, the median fell from 390 to 326 minutes.
+- **Look a third or fourth time when it is cheap** (under 200 minutes in total). On the same
+  1,000 cars right answers rose from 88.9% to 93.0%, and the median stayed at 38 minutes.
+- **Look again with the quick checks first.** The second look used to repeat every check, even
+  taking the thermostat out twice. Now it repeats the quickest check for each cause, and a
+  part gets its own check again only if one of those fails. Later looks are now allowed up to
+  320 minutes in total. That limit was picked from three on seed 501: for 200 cars with a fault
+  it was never taught, the median fell from 335 to 249 minutes, and on 1,000 cars with a fault
+  that comes and goes right answers were 94.5% before and 96.2% after. The table above (seed
+  2027) moved from 326 to 248 minutes and from 91% to 94%, and the other rows did not change.
+
+An unknown fault still costs about four hours of checks before GEARHEAD gives up. Taking the
+checks in the manual's order is no less accurate than the planner. The planner saves time.
+
+What the owner says changes the order of the checks and never counts as proof. Told one
+symptom that does not fit the fault, the planner scored within one point in every row.
+
+`python -m eval.car_ai_eval words|explain|picker` tests the local model (qwen3:8b):
+
+- **Hearing the owner.** 24 hand-written complaints: right subject in 24, exact symptoms in
+  22. Both misses added a symptom the owner did not say. The complaints have the same author
+  as the symptom list.
+- **Summaries.** In the first trial all 17 passed the automatic checks, but two read wrongly
+  to a person. One said a broken car's cooling system was "functioning properly". The model
+  is now asked only about confirmed repairs, and all 14 of those read correctly.
+- **Picking the checks itself.** On 15 cars with one clear fault (seed 501) it was right on
+  all 15, in a median of 50 minutes against 35 for the planner. The planner stays in charge.

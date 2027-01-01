@@ -34,9 +34,10 @@ def _text_only(content) -> str:
 class OllamaProvider(AIProvider):
     supports_vision = False
 
-    def __init__(self, model: str | None = None, timeout: float = 600.0) -> None:
+    def __init__(self, model: str | None = None, timeout: float = 600.0, num_ctx: int = 16384) -> None:
         self.model = model or settings.ollama_model
         self.timeout = timeout
+        self.num_ctx = num_ctx
         self.host = settings.ollama_host.rstrip("/")
         self.last_usage = None  # token usage from the most recent call
         try:
@@ -55,6 +56,7 @@ class OllamaProvider(AIProvider):
         max_tokens: int = 4096,
         cache: bool = False,
         thinking: bool = False,
+        schema: dict | None = None,
     ) -> str:
         # cache is a Claude-only knob, accepted so callers don't have to care which
         # brain is loaded. thinking=False is passed on: some local models (Qwen 3)
@@ -62,7 +64,7 @@ class OllamaProvider(AIProvider):
         # leaves the answer empty. Models that never think ignore the switch.
         chat = [{"role": "system", "content": system}]
         chat += [{"role": m["role"], "content": _text_only(m["content"])} for m in messages]
-        options = {"num_predict": max_tokens, "num_ctx": 16384, "temperature": 0.3}
+        options = {"num_predict": max_tokens, "num_ctx": self.num_ctx, "temperature": 0.3}
         if settings.ollama_num_gpu:
             options["num_gpu"] = int(settings.ollama_num_gpu)
         body = {
@@ -76,6 +78,8 @@ class OllamaProvider(AIProvider):
         }
         if not thinking:
             body["think"] = False
+        if schema:      # Ollama then only allows replies that fit this JSON schema
+            body["format"] = schema
         resp = httpx.post(f"{self.host}/api/chat", json=body, timeout=self.timeout)
         resp.raise_for_status()
         data = resp.json()

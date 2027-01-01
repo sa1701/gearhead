@@ -47,15 +47,28 @@ It runs locally. In Claude mode the only thing that leaves your machine is the c
 **Pipeline**
 1. **Ingest** — service-manual PDFs are parsed (PyMuPDF), chunked, embedded, and stored in a local Chroma vector database (22 Patrol manuals → ~2,450 indexed chunks).
 2. **Retrieve** — a wide vector search over the manuals, then a small local cross-encoder re-reads the question against each candidate and puts the best pages first.
-3. **Gate** — if no manual page is a good match, GEARHEAD says so and asks for more detail instead of guessing. A vague complaint gets a second look first: the model names the part it is about, and the question goes ahead if the manual covers that part.
+3. **Gate** — if no manual page is a good match, GEARHEAD says so and asks for more detail instead of guessing. A vague complaint gets a second look first: the model names the part it is about, and the question goes ahead if the manual covers that part. Questions about another vehicle, or about a feature this car does not have, are declined.
 4. **Interview** — the model asks the smartest next question to narrow the diagnosis, looping until it's confident.
 5. **Diagnose** — it returns a cited fix: steps + the rendered manual diagram + source page.
 
 **Engineering highlights**
 - **Swappable model interface** (`AIProvider`) — the underlying LLM is pluggable behind a clean interface: the cloud Claude API (vision + prompt caching) or a fully local Ollama model, switched with a single env var.
 - **Prompt caching** across the system + retrieved-context block cuts repeated per-turn token cost by ~90%.
-- **Measured, not assumed.** An evaluation harness (`eval/`) scores retrieval, citation grounding and refusals on 142 questions. It showed the original query-expansion step was hurting page retrieval (41% in the top 6), and that reranking lifts it to 69%. It also showed the local model writing repair steps for parts the car does not have, which led to a coverage gate that stops 26 of 30 of those questions. A held-out test then showed the gate is weaker than that: it stopped only 10 of 17 fresh ones, mostly missing questions about a different make of car. A name check for other vehicles now lifts that to 14 of 17, with known gaps (nicknames, other Patrol generations) recorded in eval/README.md. A question that names another vehicle now gets one short model call to decide which vehicle it is about: on 48 fresh questions it declined all 12 about another vehicle that mentioned the Patrol, and wrongly declined 8 of 24 about the Patrol. See [eval/README.md](eval/README.md).
+- **Measured, not assumed.** An evaluation harness (`eval/`) scores retrieval, citations and refusals on fixed question sets, and [eval/README.md](eval/README.md) records what failed as well as what worked:
+  - **Finding the page.** The first pipeline put a correct page in the top 6 for 41% of questions. Searching wide and then reranking lifted that to 69%.
+  - **Refusing what it should.** A held-out test showed the gate letting through questions about parts the car does not have, such as an electric parking brake. A feature check raised the share it declines from 19 of 30 to 28 of 30, on questions written by a model that had not seen the rule. That was before the name swap below, which has since let one such question through.
+  - **Known weak spot.** The gate turns away good questions when the owner uses an everyday name for a part. Swapping those names for the manual's own ("handbrake" becomes "parking brake") cut that from 17 of 36 to 10 of 36 on a blind set. Two of those seven passed by chance, not because of the swap.
 - **End-to-end tested** via FastAPI's `TestClient` (full flow + diagram serving).
+
+---
+
+## Fault finding on a simulated car
+
+GEARHEAD can also work a fault through from start to finish. Open `/car`, or use the "Fault demo" link on the main page. A simulated Patrol has a hidden fault in its cooling system (codes 13 and 28) or its charge air sensor circuit (code 33). GEARHEAD reads the codes, picks the most useful check for the time it takes, makes the repair, then drives the car again to see if the fault is gone. If nothing it knows explains the fault, it says so and repairs nothing.
+
+On 200 simulated cars per group it fixed every car with one clear fault, 94% of cars with a fault that comes and goes, and 92% of cars with two faults at once. In 7% of the two-fault cars it said the car was fixed when it was not. A fault it was never taught still costs about four hours of checks before it gives up.
+
+**These are simulator scores.** The simulator and the fault knowledge have the same author, and the check times are assumptions, so they do not show how it would do on a real car.
 
 ---
 
@@ -73,7 +86,7 @@ It runs locally. In Claude mode the only thing that leaves your machine is the c
 
 ## Project status
 
-**Working end-to-end:** manual ingestion + search, grounded cited diagnosis, the interview loop, diagram rendering, a FastAPI web app with a 3D showroom front end — and a **fully offline Ollama mode** (no API key, no cost).
+**Working end-to-end:** manual ingestion + search, grounded cited diagnosis, the interview loop, diagram rendering, fault finding on a simulated car, a FastAPI web app with a 3D showroom front end — and a **fully offline Ollama mode** (no API key, no cost).
 
 **Next:** prove "add a car = drop a PDF" with a second vehicle.
 
@@ -128,12 +141,16 @@ gearhead/
 ├── requirements.txt
 ├── ingest_manuals.py     # build the manual search index
 ├── run_app.py            # launch the web app
+├── eval/                 # question sets, scoring code and results write-up
+├── tests/                # run with pytest
 ├── manuals/              # service-manual PDFs (git-ignored — see note below)
 └── src/
     ├── config.py         # keys + paths
     ├── ai/               # swappable AIProvider interface + implementations
     ├── library/          # manual ingestion, search, image rendering
-    ├── brain/            # diagnosis + interview engine
+    ├── brain/            # diagnosis, interview and the coverage gate
+    ├── car/              # simulated car, fault knowledge and the check planner
+    ├── sound/            # rule-based guess from the timing of clicks in a recording
     └── web/              # FastAPI server + 3D showroom UI (static/showroom.js, static/cars/cars.json)
 ```
 
