@@ -114,7 +114,7 @@ async function play(run) {
   await playDrive(run.first_drive, "before", badSensor);
   let quick = 0;
   for (const s of run.log) {
-    logLine(s);
+    if (s.step !== "fix") logLine(s);        // a repair is logged once the drive has judged it
     if (s.odds) odds = s.odds;
     if (s.step === "codes") {
       say(s.text, s.odds ? "Every cause of this code starts out equally likely." : "");
@@ -139,6 +139,7 @@ async function play(run) {
       $("driveTitle").textContent = "Same drive after the repair";
       say("Driving it again", "A repair only counts if the code stays away.");
       await playDrive(s, "after", badSensor && !s.confirmed);
+      logLine(s);
       repaired[s.cause] = s.confirmed;
       if (bay && s.confirmed) bay.markFixed(part);          // green only once the drive proves it
       showOdds(odds, run.causes, repaired);
