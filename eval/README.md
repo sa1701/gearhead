@@ -678,20 +678,27 @@ They do not show that it works on a real car.
 |---|---|---|---|
 | One clear fault | 100% | 0% | 23 |
 | One mild fault | 100% | 0% | 20 |
-| A fault that comes and goes | 91% | 0% | 45 |
+| A fault that comes and goes | 94% | 0% | 45 |
 | Two faults at once | 92% | 7% | 47 |
-| A fault it was never taught (right = no repair) | 100% | 0% | 326 |
+| A fault it was never taught (right = no repair) | 100% | 0% | 248 |
 
 Adding code 33 made the mix of faults easier, because its checks are short, so this table
-cannot be compared with older ones. Two changes were tested with the same faults on both sides:
+cannot be compared with older ones. Three changes were tested with the same faults on both sides:
 
 - **Only run checks that could explain the code.** On 1,000 cars with a fault that comes and
   goes, the median fell from 45 to 38 minutes, and right answers stayed level (89.7% and 88.9%).
   For a fault it was never taught, the median fell from 390 to 326 minutes.
 - **Look a third or fourth time when it is cheap** (under 200 minutes in total). On the same
   1,000 cars right answers rose from 88.9% to 93.0%, and the median stayed at 38 minutes.
+- **Look again with the quick checks first.** The second look used to repeat every check, even
+  taking the thermostat out twice. Now it repeats the quickest check for each cause, and a
+  part gets its own check again only if one of those fails. Later looks are now allowed up to
+  320 minutes in total. That limit was picked from three on seed 501: for 200 cars with a fault
+  it was never taught, the median fell from 335 to 249 minutes, and on 1,000 cars with a fault
+  that comes and goes right answers were 94.5% before and 96.2% after. The table above (seed
+  2027) moved from 326 to 248 minutes and from 91% to 94%, and the other rows did not change.
 
-An unknown fault still costs over five hours of checks before GEARHEAD gives up. Taking the
+An unknown fault still costs about four hours of checks before GEARHEAD gives up. Taking the
 checks in the manual's order is no less accurate than the planner. The planner saves time.
 
 What the owner says changes the order of the checks and never counts as proof. Told one

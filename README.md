@@ -66,7 +66,7 @@ It runs locally. In Claude mode the only thing that leaves your machine is the c
 
 GEARHEAD can also work a fault through from start to finish. Open `/car`, or use the "Fault demo" link on the main page. A simulated Patrol has a hidden fault in its cooling system (codes 13 and 28) or its charge air sensor circuit (code 33). GEARHEAD reads the codes, picks the most useful check for the time it takes, makes the repair, then drives the car again to see if the fault is gone. If nothing it knows explains the fault, it says so and repairs nothing.
 
-On 200 simulated cars per row it fixed every car with one clear fault, and 92% of cars with two faults at once. In 7% of the two-fault cars it said the car was fixed when it was not. A fault it was never taught still costs over five hours of checks before it gives up.
+On 200 simulated cars per group it fixed every car with one clear fault, 94% of cars with a fault that comes and goes, and 92% of cars with two faults at once. In 7% of the two-fault cars it said the car was fixed when it was not. A fault it was never taught still costs about four hours of checks before it gives up.
 
 **These are simulator scores.** The simulator and the fault knowledge have the same author, and the check times are assumptions, so they do not show how it would do on a real car.
 
