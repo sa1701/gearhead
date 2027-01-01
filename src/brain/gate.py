@@ -4,7 +4,7 @@ A small local model will write confident repair steps for a part this car does n
 even have. The reranker already scores how well each chunk answers the question, so
 a low best score means one of two things: the manual does not cover it, or the
 question is too vague to match to a page. Either way the right move is the same:
-say so and ask for more detail, before any model call.
+say so and ask for more detail, before the model writes an answer.
 
 On the eval set a threshold of 0.1 stops 28 of 30 unanswerable questions. It also
 stops 17 of 112 answerable ones, most of them one-line complaints such as
@@ -13,6 +13,9 @@ stops 17 of 112 answerable ones, most of them one-line complaints such as
 A low score cannot tell a vague complaint about a part this car has from a question
 about a part it does not have. So a question the score would decline gets a second
 look (see subject.py): the model names the part, and the part is looked up in the manual.
+
+A high score is not enough either: a feature this car lacks can match the pages of a part
+it has. So a question that would go ahead gets a last check too (see feature.py).
 """
 from __future__ import annotations
 
