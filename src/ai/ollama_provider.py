@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import httpx
 
-from ..config import settings
+from ..config import NotSetUp, settings
 from .provider import AIProvider
 
 
@@ -43,7 +43,7 @@ class OllamaProvider(AIProvider):
         try:
             httpx.get(f"{self.host}/api/tags", timeout=3)
         except Exception as e:
-            raise RuntimeError(
+            raise NotSetUp(
                 f"Can't reach Ollama at {self.host} — is it running?\n"
                 f"Start it with `ollama serve`, and fetch the model once with "
                 f"`ollama pull {self.model}`."
@@ -81,6 +81,8 @@ class OllamaProvider(AIProvider):
         if schema:      # Ollama then only allows replies that fit this JSON schema
             body["format"] = schema
         resp = httpx.post(f"{self.host}/api/chat", json=body, timeout=self.timeout)
+        if resp.status_code == 404:
+            raise NotSetUp(f"The model {self.model} is not on this computer yet. Fetch it once with `ollama pull {self.model}`.")
         resp.raise_for_status()
         data = resp.json()
         self.last_usage = _Usage(data.get("prompt_eval_count", 0), data.get("eval_count", 0))

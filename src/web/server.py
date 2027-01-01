@@ -13,7 +13,7 @@ from pathlib import Path
 import sentry_sdk
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -23,8 +23,9 @@ from ..car.knowledge import CAUSES
 from ..car.link import RoadTest
 from ..car.session import Result, diagnose as diagnose_car
 from ..car.simulator import DEMO_FAULTS, Fault, SimulatedCar
-from ..config import settings
+from ..config import NotSetUp, settings
 from ..library.images import illustrate
+from ..library.search import has_manual
 from ..sound import analysis as sound_analysis
 from ..sound.diagnosis import diagnose as diagnose_sound
 from ..sound.explain import with_explanation
@@ -45,6 +46,12 @@ SESSIONS: dict[str, DiagnosisSession] = {}
 settings.images_dir.mkdir(parents=True, exist_ok=True)
 
 CARS = [{"id": "nissan-patrol-y61", "name": "Nissan Patrol Y61 (GU) 1997–2010"}]
+
+
+@app.exception_handler(NotSetUp)
+def not_set_up(request: Request, error: NotSetUp):
+    """The page shows `detail`, so the person learns what to install instead of seeing a server error."""
+    return JSONResponse({"detail": str(error)}, status_code=503)
 
 
 class StartReq(BaseModel):
@@ -153,6 +160,9 @@ def status():
 def start(req: StartReq):
     if not req.problem.strip():
         raise HTTPException(400, "Describe the problem first.")
+    if not has_manual(req.car):
+        raise NotSetUp("No service manual is loaded for this car yet. Put the PDF in the manuals folder and run "
+                       "`python ingest_manuals.py`. The fault hunt at /car works without one.")
     session = DiagnosisSession(req.problem.strip(), car=req.car)
     sid = uuid.uuid4().hex
     SESSIONS[sid] = session

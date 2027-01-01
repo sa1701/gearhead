@@ -5,6 +5,8 @@ from src.ai.ollama_provider import OllamaProvider
 
 
 class _Reply:
+    status_code = 200
+
     def raise_for_status(self):
         pass
 
