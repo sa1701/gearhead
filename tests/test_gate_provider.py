@@ -4,6 +4,7 @@ import httpx
 from src.ai import get_gate_provider
 from src.brain import diagnose, subject
 from src.brain.subject import SUBJECT_SYSTEM
+from src.brain.feature import FEATURE_SYSTEM
 from src.config import settings
 
 
@@ -66,6 +67,6 @@ def test_one_shot_diagnosis_sends_the_gate_check_and_the_answer_to_different_bra
 
     result = diagnose.diagnose_once("grinding noise")
 
-    assert gate_brain.systems == [SUBJECT_SYSTEM]
+    assert gate_brain.systems == [SUBJECT_SYSTEM, FEATURE_SYSTEM]
     assert answer_brain.systems == [diagnose.SYSTEM]
     assert result["refused"] is False

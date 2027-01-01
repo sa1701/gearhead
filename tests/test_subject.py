@@ -120,10 +120,10 @@ def test_subject_is_not_in_the_manual_when_the_reranker_gave_no_score(monkeypatc
     assert not subject_is_in_manual("starting system", CAR)
 
 
-def test_a_good_page_match_is_covered_without_asking_the_model():
+def test_a_good_page_match_passes_the_page_check_without_asking_the_model():
     brain = _Brain(error=AssertionError("no model call needed"))
 
-    assert gate.covers("starter clicks", CAR, [_hit(0.9)], brain)
+    assert gate.covers_before_feature_check("starter clicks", CAR, [_hit(0.9)], brain)
     assert brain.calls == []
 
 
