@@ -280,6 +280,55 @@ The gate is much weaker on fresh questions than the first set suggested:
   name the manual does not use ("handbrake", "headlights").
 - With 17, 9 and 11 questions these counts are rough, but the direction is clear.
 
+### The feature check
+
+The held-out answers showed what the gate missed: features this car does not have that sound
+like parts it does have. "Electric parking brake" matches the parking brake pages, so the
+page score passed it and no later check ran.
+
+`src/brain/feature.py` now looks at every question that would go ahead. The model copies out
+the part in the owner's own words, and code looks for those words in the manual. If they are
+missing, the model is asked whether a plain car built in 2000 could have that part. Only a
+clear "no" declines the question.
+
+The pass mark was set before the first run: at most 10% of unanswerable questions through the
+gate, and at most 3% of good questions newly declined. On the questions used to build it
+6 of 271 are newly declined (`python -m eval.feature_eval`), and 4 of 60 get through the whole
+gate. The 4 of 60 joins that run with the stored results of the older gate checks.
+
+`gold/features-nissan-patrol-y61.jsonl` holds 64 questions written by a separate model that
+had not seen the rule. They were written while the rule was still being scored on the older
+sets, and not read until it was committed. Their author reported that the PDF text stores "fl"
+as one character and splits words over lines, so the word lookup was fixed before the commit.
+The fix changed no result on the older sets. The set was then run once
+(`python -m eval.feature_eval holdout`):
+
+| Declined by the whole gate | Before | With the feature check |
+|---|---|---|
+| Feature this car lacks (should be declined) | 19 of 30 | 28 of 30 |
+| Real part (should pass) | 6 of 24 | 6 of 24 |
+| Symptom only (should pass) | 3 of 10 | 3 of 10 |
+
+So 2 of 30 missing features get through, down from 11. The 95% range for 28 of 30 is 79% to 98%.
+
+- **The two that get through** are dual-zone climate control, where the model dropped the words
+  "dual zone", and an electric water pump, which it thought a car from 2000 could have.
+- **The cost is on named functions.** All 5 new mistakes on the 112 specific symptoms are real
+  parts under a name the manual does not use, such as "intercooler fan" and "fresh
+  air/recirculate setting". The blind set had no new mistakes, but it has only 34 good questions.
+- **The older checks turn away 9 of 34 good questions**, 5 of them for everyday names:
+  "handbrake", "heater plugs", "dynamo", "bonnet catch" and "aerial". This is now the gate's
+  biggest known fault.
+- **A first wording failed.** Asked whether the part was "the same" as an ordinary part or
+  "different", the model said "same" nearly every time and stopped only 6 of 30.
+- **It costs time.** Before, a good page match needed no model call. Now every question that
+  goes ahead needs one or two: about 0.7 s for one and 3 s for two, timed on a few questions
+  with the model loaded. With a separate gate model the two models may have to swap, and one
+  load took about 8 s.
+- The year 2000 is written into the prompt. A much newer car needs its own year.
+- This scores the gate, not finished answers. "Missing" means the words are not in the manual
+  text, not that someone checked the car.
+
 ### The other-vehicle check
 
 A question that names another make or model is now declined before the score is read
@@ -568,6 +617,8 @@ python -m eval.gate_eval subject holdout   # the same, on 37 questions never use
 python -m eval.gate_eval vehicles      # the other-vehicle check on every question set. No model call
 python -m eval.gate_eval passing       # the whole gate on 48 questions that mention two vehicles
 python -m eval.gate_eval passing holdout   # the same, on 48 questions written after the which-vehicle check was frozen
+python -m eval.feature_eval            # the feature check on every older set. Short model calls
+python -m eval.feature_eval holdout    # the whole gate on 64 questions written blind
 python -m eval.grounding_eval          # hours on a laptop CPU, resumes if stopped
 python -m eval.grounding_eval holdout --tag=split   # 60 questions the main run never used
 python -m eval.report              # writes results/summary.json and results/REPORT.md
