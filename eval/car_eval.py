@@ -5,6 +5,11 @@ Four ways of choosing the next step are scored on the same cars:
   manual   the same reasoning, but checks in the order the manual lists them
   random   the same reasoning, checks in random order
   parts    no checks: replace the likely parts for the code, one after another
+  helped   the planner, told one symptom that fits the hidden fault
+  misled   the planner, told one symptom that does not fit it
+
+"helped" uses our own list of which symptom fits which cause, so its saving is a best case.
+"misled" is the one that matters: wrong words must not lead to wrong repairs.
 
 The simulator and the knowledge were written by the same author, so these numbers
 compare the methods with each other. They do not say how well it does on a real car.
@@ -17,7 +22,7 @@ import random
 import statistics
 import sys
 
-from src.car import planner
+from src.car import intake, planner
 from src.car.knowledge import CAUSES, CHECKS
 from src.car.session import MAX_FIXES, Result, diagnose
 from src.car.simulator import REPAIRS, Fault, SimulatedCar
@@ -58,10 +63,19 @@ def swap_parts(car: SimulatedCar) -> Result:
     return result
 
 
-def run_policy(policy: str, car: SimulatedCar, seed: int) -> Result:
+def words(faults: list[Fault], fitting: bool, rng: random.Random) -> list[str]:
+    """One symptom the owner might mention, right or wrong for these faults."""
+    causes = {name for name in CAUSES if cured_by([name]) & {f.name for f in faults}}
+    options = [s for s, known in intake.SYMPTOMS.items() if bool(causes & set(known.fits)) == fitting]
+    return [rng.choice(options)] if options else []
+
+
+def run_policy(policy: str, car: SimulatedCar, seed: int, faults: list[Fault]) -> Result:
     if policy == "parts":
         return swap_parts(car)
     rng = random.Random(seed)
+    if policy in ("helped", "misled"):
+        return diagnose(car, choose=intake.chooser(words(faults, policy == "helped", rng)))
     choose = {"planner": planner.best_check, "manual": lambda beliefs, left: left[0],
               "random": lambda beliefs, left: rng.choice(left)}[policy]
     return diagnose(car, choose=choose)
@@ -97,12 +111,12 @@ def run(per_group: int, seed: int) -> None:
             probe.road_test()
             if probe.read_codes() or group == "healthy":     # the owner only comes in with a symptom
                 cars.append((faults, car_seed))
-        for policy in ("planner", "manual", "random", "parts"):
+        for policy in ("planner", "manual", "random", "parts", "helped", "misled"):
             rows = []
             for faults, car_seed in cars:
                 car = SimulatedCar(faults, car_seed)
                 car.road_test()                              # same first drive as the probe
-                rows.append(judge(run_policy(policy, car, car_seed), faults))
+                rows.append(judge(run_policy(policy, car, car_seed, faults), faults))
             right = sum(r["right"] for r in rows)
             low_high = wilson_interval(right, len(rows))
             print(f"| {group} | {policy} | {right / len(rows):.0%} | {low_high[0]:.0%} to {low_high[1]:.0%} "
