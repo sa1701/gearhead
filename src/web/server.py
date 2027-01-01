@@ -5,7 +5,9 @@ Then open http://127.0.0.1:8000
 """
 from __future__ import annotations
 
+import random
 import uuid
+from dataclasses import asdict
 from pathlib import Path
 
 import sentry_sdk
@@ -16,6 +18,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from ..brain.interview import DiagnosisSession
+from ..car.session import diagnose as diagnose_car
+from ..car.simulator import DEMO_FAULTS, Fault, SimulatedCar
 from ..config import settings
 from ..library.images import illustrate
 from ..sound import analysis as sound_analysis
@@ -63,6 +67,35 @@ def index():
 def viewer():
     """Standalone 3D part viewer, e.g. /viewer?part=cv-joint (also opens from a diagnosis)."""
     return FileResponse(STATIC / "viewer.html")
+
+
+class CarReq(BaseModel):
+    fault: str = "random"
+    seed: int | None = None
+
+
+@app.get("/car")
+def car_page():
+    """Watch GEARHEAD find a hidden fault on a simulated car."""
+    return FileResponse(STATIC / "car.html")
+
+
+@app.get("/api/car/faults")
+def car_faults():
+    return [{"id": name, "name": label} for name, label in DEMO_FAULTS.items()]
+
+
+@app.post("/api/car/diagnose")
+def car_diagnose(req: CarReq):
+    """Hide a fault in a simulated car, diagnose it, and only then reveal what it was."""
+    if req.fault != "random" and req.fault not in DEMO_FAULTS:
+        raise HTTPException(400, "Pick a fault from the list.")
+    seed = random.randrange(10**9) if req.seed is None else req.seed
+    rng = random.Random(seed)
+    name = rng.choice(list(DEMO_FAULTS)) if req.fault == "random" else req.fault
+    car = SimulatedCar([] if name == "none" else [Fault(name, rng.uniform(0.9, 1))], seed)
+    car.road_test()
+    return {**asdict(diagnose_car(car)), "hidden_fault": DEMO_FAULTS[name], "seed": seed, "simulated": True}
 
 
 @app.get("/api/cars")

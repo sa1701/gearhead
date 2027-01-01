@@ -63,6 +63,28 @@ REPAIRS = {
 }
 
 
+# Names for the demo page. The last three test its honesty: two it does not know, and no fault.
+DEMO_FAULTS = {
+    "fan_motor_dead": "Dead cooling fan motor",
+    "fan_relay_dead": "Dead fan relay",
+    "fan_supply_open": "Blown fan fuse",
+    "fan_signal_open": "Broken fan signal wire",
+    "fan_motor_wire_open": "Broken fan motor wire",
+    "coolant_leak": "Coolant leak",
+    "cap_weak": "Weak radiator cap",
+    "thermostat_stuck": "Stuck thermostat",
+    "radiator_blocked": "Blocked radiator",
+    "head_gasket": "Leaking head gasket",
+    "sensor_reads_hot": "Coolant sensor reading too hot",
+    "sensor_open": "Dead coolant sensor",
+    "sensor_supply_open": "Broken sensor supply wire",
+    "sensor_ground_open": "Broken sensor ground wire",
+    "water_pump_slip": "Worn water pump (GEARHEAD has not been taught this)",
+    "ecm_fan_driver_dead": "Faulty engine computer (GEARHEAD has not been taught this)",
+    "none": "Nothing wrong",
+}
+
+
 def sensor_kohm(temp_c: float) -> float:
     """Resistance at a temperature: straight lines on a log scale between table points."""
     table = SENSOR_TABLE

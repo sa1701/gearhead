@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GEARHEAD: find the fault</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root { --ink:#fff; --ink-2:rgba(255,255,255,.72); --line:rgba(255,255,255,.16); --bad:#ff6a5c; --good:#5fd08a;
+          --display:"Outfit","Segoe UI",sans-serif; --body:"Inter","Segoe UI",sans-serif; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#08080a; color:var(--ink); font:400 16px/1.5 var(--body); min-height:100vh; }
+  main { max-width:860px; margin:0 auto; padding:32px 20px 80px; }
+  a { color:var(--ink-2); }
+  h1 { font:300 clamp(30px,5vw,46px)/1.1 var(--display); margin:28px 0 12px; text-wrap:balance; }
+  .lead { color:var(--ink-2); max-width:60ch; }
+  form { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:28px 0 8px; }
+  label { flex:1 1 280px; font-size:14px; color:var(--ink-2); }
+  select, button { font:inherit; min-height:48px; border-radius:6px; }
+  select { display:block; width:100%; margin-top:6px; padding:0 12px; color:var(--ink); background:#151518; border:1px solid var(--line); }
+  button { padding:0 24px; border:0; background:#d92b1e; color:#fff; font-weight:500; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  :focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  ol { list-style:none; padding:0; margin-top:28px; }
+  li { display:grid; grid-template-columns:1fr auto; gap:2px 20px; padding:14px 0; border-top:1px solid var(--line); }
+  li strong { font-weight:500; } li small { color:var(--ink-2); font-size:14px; grid-column:1; }
+  .reading { font-variant-numeric:tabular-nums; text-align:right; }
+  .bad { color:var(--bad); } .good { color:var(--good); }
+  #verdict { margin-top:28px; padding:22px; background:#151518; border-radius:8px; }
+  #verdict h2 { font:400 24px/1.25 var(--display); margin-bottom:8px; }
+  #verdict p + p { margin-top:8px; } #verdict p { color:var(--ink-2); }
+</style>
+</head>
+<body>
+<main>
+  <a href="/">Back to GEARHEAD</a>
+  <h1>Hide a fault. Watch GEARHEAD find it.</h1>
+  <p class="lead">This is a simulated Patrol cooling system, not a real car. GEARHEAD only sees the readings. It never sees which fault you picked.</p>
+  <form id="form">
+    <label>Fault to hide<select id="fault"><option value="random">Surprise me</option></select></label>
+    <button id="go">Find the fault</button>
+  </form>
+  <ol id="steps" aria-live="polite"></ol>
+  <section id="verdict" hidden></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const pause = (ms) => new Promise((done) => setTimeout(done, still ? 0 : ms));
+
+function row(step) {
+  const li = document.createElement("li");
+  if (step.step === "check") {
+    const yesNo = typeof step.reading === "boolean";
+    const shown = yesNo ? (step.ok ? "Yes" : "No") : step.reading > 9000 ? "Open circuit" : `${step.reading} ${step.unit}`;
+    li.append(el("strong", step.text), el("span", `${shown}, ${step.ok ? "good" : "bad"}`, `reading ${step.ok ? "good" : "bad"}`));
+    li.append(el("small", `Manual: engine control, page ${step.page}.${step.warning ? " " + step.warning : ""}`));
+  } else if (step.step === "fix") {
+    li.append(el("strong", `Repair: ${step.text}`), el("span", step.confirmed ? "Fault gone" : "Fault still there", `reading ${step.confirmed ? "good" : "bad"}`));
+    li.append(el("small", `${step.because}. Manual: engine control, page ${step.page}. Driven again after the repair.`));
+  } else li.append(el("strong", step.text));
+  return li;
+}
+
+function verdict(r) {
+  const title = { fixed: "Fixed, and confirmed by driving it again", no_fault: "No fault found", not_sure: "Not sure, so no more repairs" }[r.status];
+  const box = $("verdict");
+  box.replaceChildren(el("h2", title), el("p", `The hidden fault was: ${r.hidden_fault}.`),
+    el("p", `${r.checks_run.length} checks, about ${r.minutes} minutes of work (rough estimate).`));
+  box.hidden = false;
+}
+
+fetch("/api/car/faults").then((r) => r.json()).then((all) => all.forEach((f) => $("fault").add(new Option(f.name, f.id))));
+$("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("go").disabled = true; $("verdict").hidden = true; $("steps").replaceChildren();
+  try {
+    const reply = await fetch("/api/car/diagnose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fault: $("fault").value }) });
+    if (!reply.ok) throw new Error();
+    const result = await reply.json();
+    const gap = Math.min(600, 9000 / result.log.length);
+    for (const step of result.log) { $("steps").append(row(step)); await pause(gap); }
+    verdict(result);
+  } catch { $("steps").append(el("li", "Could not reach GEARHEAD. Check that the app is running, then try again.")); }
+  $("go").disabled = false;
+});
+</script>
+</body>
+</html>
