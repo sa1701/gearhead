@@ -161,7 +161,7 @@ def start(req: StartReq):
     if not req.problem.strip():
         raise HTTPException(400, "Describe the problem first.")
     if not has_manual(req.car):
-        raise NotSetUp("No service manual is loaded for this car yet. Put the PDF in the manuals folder and run "
+        raise NotSetUp(f"No service manual is loaded for this car yet. Put its PDFs in manuals/{req.car} and run "
                        "`python ingest_manuals.py`. The fault hunt at /car works without one.")
     session = DiagnosisSession(req.problem.strip(), car=req.car)
     sid = uuid.uuid4().hex

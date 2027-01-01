@@ -111,7 +111,7 @@ pip install -r requirements.txt
 # 3. add your model API key to a local .env file (see .env.example)
 #    — or skip the key entirely and use Ollama mode (below)
 
-# 4. drop service-manual PDFs into /manuals, then build the search index
+# 4. put the service-manual PDFs in manuals/nissan-patrol-y61, then build the search index
 python ingest_manuals.py
 
 # 5. launch the app

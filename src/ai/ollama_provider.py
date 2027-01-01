@@ -31,6 +31,11 @@ def _text_only(content) -> str:
     ).strip()
 
 
+def _short(model: str) -> str:
+    """One spelling per model: Ollama treats "Qwen3", "library/qwen3" and "qwen3:latest" as the same."""
+    return model.lower().removeprefix("library/").removesuffix(":latest")
+
+
 class OllamaProvider(AIProvider):
     supports_vision = False
 
@@ -42,14 +47,14 @@ class OllamaProvider(AIProvider):
         self.last_usage = None  # token usage from the most recent call
         try:
             reply = httpx.get(f"{self.host}/api/tags", timeout=3)
-            here = {name for m in reply.json()["models"] for name in (m["name"], m["name"].removesuffix(":latest"))}
+            here = {_short(m["name"]) for m in reply.json()["models"]}
         except Exception as e:
             raise NotSetUp(
                 f"Can't reach Ollama at {self.host} — is it running?\n"
                 f"Start it with `ollama serve`, and fetch the model once with "
                 f"`ollama pull {self.model}`."
             ) from e
-        if self.model not in here:
+        if _short(self.model) not in here:
             raise NotSetUp(f"The model {self.model} is not on this computer yet. Fetch it once with `ollama pull {self.model}`.")
 
     def complete(

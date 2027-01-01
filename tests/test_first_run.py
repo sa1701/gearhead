@@ -34,14 +34,17 @@ def test_the_model_was_never_downloaded(monkeypatch):
     monkeypatch.setattr(ollama_provider.httpx, "get", lambda *args, **kwargs: have)
     with pytest.raises(NotSetUp, match="ollama pull some-model"):
         ollama_provider.OllamaProvider(model="some-model")
-    assert ollama_provider.OllamaProvider(model="qwen3:8b") and ollama_provider.OllamaProvider(model="mine")
+    for name in ("qwen3:8b", "mine", "Qwen3:8B", "library/qwen3:8b"):     # Ollama accepts all of these
+        ollama_provider.OllamaProvider(model=name)
 
 
 def test_no_manual_is_loaded(monkeypatch):
     monkeypatch.setattr(server, "has_manual", lambda car: False)
     reply = _ask()
     assert reply.status_code == 503
-    assert "ingest_manuals.py" in reply.json()["detail"] and "/car" in reply.json()["detail"]
+    detail = reply.json()["detail"]
+    assert "manuals/nissan-patrol-y61" in detail          # the folder ingest_manuals.py reads
+    assert "ingest_manuals.py" in detail and "/car" in detail
 
 
 def test_the_missing_key_message_names_this_folder():
