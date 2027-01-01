@@ -409,6 +409,17 @@ them each ran once:
   sensors, wheel-spin braking, stop-start, a self-dimming mirror and hill hold. Most describe the
   feature without naming it, so a list of names would not catch them.
 
+**Older questions, run again on the version that ships** (`--set=seen`, 445 questions, none of them
+new to us). The limit was fixed before the run: at most 8 good questions refused by the feature check.
+
+- It refused 5 of 341 good questions, all from the first set of 112.
+- The whole gate declined 46 of the 341. 27 of those mention another vehicle as well as this car.
+- It declined 96 of the 104 questions it should refuse. The 8 that got through are the same 8 as
+  before these changes: two price questions, parking sensors, an electric water pump, auto wipers,
+  seat fans, AdBlue and rain-sensing wipers.
+- The run was interrupted once when the local model server stopped. Answers recorded without the
+  model were removed and asked again, and the script now stops by itself if that happens.
+
 ### The other-vehicle check
 
 A question that names another make or model is now declined before the score is read
