@@ -14,7 +14,9 @@ from .knowledge import CAUSES, CHECKS, CODES, SOURCE_FILE
 from .link import CarLink
 
 MAX_FIXES = 3
-MAX_ROUNDS = 2      # times through the checks before giving up
+ROUNDS = 2          # times through the checks before giving up
+MAX_ROUNDS = 4      # more looks are allowed while they are cheap, for a fault that comes and goes
+CHEAP_MINUTES = 200 # total work after which there is no third or fourth look
 Chooser = Callable[[dict[str, float], list[str]], str]
 
 
@@ -30,6 +32,12 @@ class Result:
 
 def _page(page: int) -> dict:
     return {"source_file": SOURCE_FILE, "page": page}
+
+
+def _checks_for(codes: tuple[int, ...]) -> list[str]:
+    """The checks that could explain these codes. Testing anything else only costs time."""
+    wanted = {check_id for cause in CAUSES.values() if cause.code in codes for check_id in cause.fails}
+    return [check_id for check_id in CHECKS if check_id in wanted]
 
 
 def _ready_to_repair(beliefs: dict[str, float], bad: set[str], sure_at: float) -> str | None:
@@ -57,15 +65,17 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
         return result
     result.log.append({"step": "codes", "text": "; ".join(f"Code {c}: {CODES.get(c, 'not known')}" for c in codes)})
 
-    beliefs, left, seen, rounds = planner.start(codes), list(CHECKS), {}, 1
+    beliefs, left, seen, rounds = planner.start(codes), _checks_for(codes), {}, 1
     while len(result.fixes_tried) < MAX_FIXES:
         cause = _ready_to_repair(beliefs, {c for c, ok in seen.items() if not ok}, sure_at)
         if cause is None:
             if not left:
-                if rounds == MAX_ROUNDS:
+                again = [c for c in _checks_for(codes) if seen.get(c, True)]
+                cheap = result.minutes + sum(CHECKS[c].minutes for c in again) <= CHEAP_MINUTES
+                if not again or rounds >= (MAX_ROUNDS if cheap else ROUNDS):
                     break
                 rounds += 1      # a fault that comes and goes may have been hiding, so look again
-                left = [c for c in CHECKS if seen.get(c, True)]
+                left = again
                 beliefs = planner.start(codes, result.fixes_tried)
                 for check_id, ok in seen.items():
                     if not ok:
@@ -98,7 +108,7 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
         # not have caused, and take the others again now that it is repaired.
         codes, rounds = after.codes, 1
         seen = {c: ok for c, ok in seen.items() if c not in known.fails}
-        left = [c for c in CHECKS if c not in seen]
+        left = [c for c in _checks_for(codes) if c not in seen]
         beliefs = planner.start(codes, result.fixes_tried)
         for check_id, ok in seen.items():
             beliefs = planner.update(beliefs, check_id, ok)

@@ -89,3 +89,28 @@ def test_it_looks_again_when_the_first_round_proves_nothing():
 def test_a_proven_leak_is_repaired_even_if_the_coolant_level_looked_fine():
     results = [diagnose(SimulatedCar([Fault("coolant_leak", 0.9)], seed=seed)) for seed in range(60)]
     assert all(r.cause == "leak" for r in results)
+
+
+def test_only_checks_that_could_explain_the_code_are_run():
+    car = SimulatedCar([Fault("water_pump_slip")], seed=3)
+    car.road_test()
+    assert car.read_codes() == (28,)
+    explains = {check for cause in CAUSES.values() if cause.code == 28 for check in cause.fails}
+    assert set(diagnose(car).checks_run) <= explains
+
+
+class _HidesTwice(SimulatedCar):
+    """A dead charge air sensor that looks fine the first two times it is measured."""
+    looks = 0
+
+    def run_test(self, test_id):
+        if test_id != "charge_sensor_kohm_at_20c":
+            return super().run_test(test_id)
+        self.looks += 1
+        return 2.5 if self.looks <= 2 else super().run_test(test_id)
+
+
+def test_a_cheap_check_gets_a_third_look_for_a_fault_that_comes_and_goes():
+    car = _HidesTwice([Fault("charge_sensor_open")], seed=3)
+    result = diagnose(car)
+    assert (result.status, result.cause, car.looks) == ("fixed", "charge_sensor", 3)
