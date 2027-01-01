@@ -372,7 +372,7 @@ The set was run once, through the whole gate with the swap off and then on
 - **The two missing features that got through** are seat cooling fans and a "rain eye" on the
   windscreen. Neither was declined with the swap off.
 
-### A second blind set, and a rule that was dropped
+### A second blind set, and two rules that were dropped
 
 After the two sections above, 8 known questions about missing features still got through. Three
 changes were written for them: gate checks at temperature 0, a short list of newer equipment
@@ -397,13 +397,14 @@ them each ran once:
 - **The everyday name that got worse was chance.** The swap left its wording alone. Its page score
   moved between 0.097 and 0.120 over repeated runs, either side of the 0.1 cut-off. So the gate can
   still change its mind on a borderline question, even with the model at temperature 0.
-- **The version rule was removed.** A code review showed it would refuse parts this car could
-  well have, such as an electric starter or vented brake discs, and it had no blind gain to set
-  against that.
-- **The short list was kept as a patch for known cases.** On the older sets it catches 8 missing
-  features the model had let through and hits no good question. It fired on nothing here.
-- **The table scores the gate as it was before those edits**, with the version rule still in and
-  one name ("auto window") that was later taken out. This set is now seen data.
+- **Both rules were removed.** The list fired on nothing here, and code reviews showed that each
+  could refuse real parts: an electric starter, vented brake discs, and even "four wheel drive
+  mode". On the older sets the list had caught 8 missing features, so those can get through again.
+- **What stays** is temperature 0 and the extra names. Three names were corrected afterwards
+  ("auto window", "condenser fan" and "auto hub" now keep their meaning), and a seat warmer is
+  now a heated seat.
+- **The "after" column scores the gate before those edits**, with both rules still in. It was not
+  run again on the final version, because this set is now seen data.
 - **7 of the 40 still get through:** tunnel headlights, an electric park brake, tyre pressure
   sensors, wheel-spin braking, stop-start, a self-dimming mirror and hill hold. Most describe the
   feature without naming it, so a list of names would not catch them.
