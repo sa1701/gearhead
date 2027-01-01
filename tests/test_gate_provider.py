@@ -25,7 +25,8 @@ class _Brain:
 def _local(monkeypatch, gate_model: str | None) -> None:
     monkeypatch.setattr(settings, "provider", "ollama")
     monkeypatch.setattr(settings, "ollama_gate_model", gate_model)
-    monkeypatch.setattr(httpx, "get", lambda *args, **kwargs: None)
+    have = httpx.Response(200, json={"models": [{"name": "small-gate-model"}, {"name": "one-model"}]})
+    monkeypatch.setattr(httpx, "get", lambda *args, **kwargs: have)
 
 
 def test_the_gate_uses_the_answer_brain_when_no_gate_model_is_set(monkeypatch):

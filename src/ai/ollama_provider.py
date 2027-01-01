@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import httpx
 
-from ..config import settings
+from ..config import NotSetUp, settings
 from .provider import AIProvider
 
 
@@ -31,6 +31,11 @@ def _text_only(content) -> str:
     ).strip()
 
 
+def _short(model: str) -> str:
+    """One spelling per model: Ollama treats "Qwen3", "library/qwen3" and "qwen3:latest" as the same."""
+    return model.lower().removeprefix("library/").removesuffix(":latest")
+
+
 class OllamaProvider(AIProvider):
     supports_vision = False
 
@@ -43,13 +48,16 @@ class OllamaProvider(AIProvider):
         self.host = settings.ollama_host.rstrip("/")
         self.last_usage = None  # token usage from the most recent call
         try:
-            httpx.get(f"{self.host}/api/tags", timeout=3)
+            reply = httpx.get(f"{self.host}/api/tags", timeout=3)
+            here = {_short(m["name"]) for m in reply.json()["models"]}
         except Exception as e:
-            raise RuntimeError(
+            raise NotSetUp(
                 f"Can't reach Ollama at {self.host} — is it running?\n"
                 f"Start it with `ollama serve`, and fetch the model once with "
                 f"`ollama pull {self.model}`."
             ) from e
+        if _short(self.model) not in here:
+            raise NotSetUp(f"The model {self.model} is not on this computer yet. Fetch it once with `ollama pull {self.model}`.")
 
     def complete(
         self,

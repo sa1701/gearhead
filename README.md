@@ -7,6 +7,8 @@
 
 Python · FastAPI · Retrieval-Augmented Generation · Multimodal LLM · Ollama · ChromaDB · PyMuPDF
 
+[![tests](https://github.com/sa1701/gearhead/actions/workflows/tests.yml/badge.svg)](https://github.com/sa1701/gearhead/actions/workflows/tests.yml)
+
 <img src="docs/showroom.jpg" alt="GEARHEAD start screen: a Nissan Patrol Y61 in 3D on a mirror floor at dusk, with a bar to describe the problem" width="820" />
 
 </div>
@@ -70,6 +72,8 @@ The page shows the hunt in 3D. The Patrol turns see-through and the camera moves
 
 On 200 simulated cars per group it fixed every car with one clear fault, 94% of cars with a fault that comes and goes, and 92% of cars with two faults at once. In 7% of the two-fault cars it said the car was fixed when it was not. A fault it was never taught still costs about four hours of checks before it gives up.
 
+For comparison, swapping up to three likely parts in a fixed order, with a road test after each, fixed 52% of the cars with one clear fault and fitted about two wrong parts per car. GEARHEAD fitted none.
+
 **These are simulator scores.** The simulator and the fault knowledge have the same author, and the check times are assumptions, so they do not show how it would do on a real car.
 
 ---
@@ -96,6 +100,8 @@ On 200 simulated cars per group it fixed every car with one clear fault, 94% of 
 
 ## Running it locally
 
+**Quickest look, with no manual, API key or AI model:** do steps 1, 2 and 5 below, then open `http://127.0.0.1:8000/car`. Hide a fault in the simulated Patrol and watch GEARHEAD find it.
+
 ```bash
 # 1. create + activate a virtual environment
 python -m venv .venv
@@ -107,7 +113,7 @@ pip install -r requirements.txt
 # 3. add your model API key to a local .env file (see .env.example)
 #    — or skip the key entirely and use Ollama mode (below)
 
-# 4. drop service-manual PDFs into /manuals, then build the search index
+# 4. put the service-manual PDFs in manuals/nissan-patrol-y61, then build the search index
 python ingest_manuals.py
 
 # 5. launch the app

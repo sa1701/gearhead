@@ -13,7 +13,8 @@ class _Reply:
 
 
 def _provider(monkeypatch, sent: list) -> OllamaProvider:
-    monkeypatch.setattr(httpx, "get", lambda *args, **kwargs: None)
+    have = httpx.Response(200, json={"models": [{"name": "any-model"}]})
+    monkeypatch.setattr(httpx, "get", lambda *args, **kwargs: have)
     monkeypatch.setattr(httpx, "post", lambda url, json, timeout: sent.append(json) or _Reply())
     return OllamaProvider(model="any-model")
 

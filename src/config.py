@@ -12,6 +12,10 @@ LOCAL_INTERVIEW_CHUNKS = 8
 CLOUD_INTERVIEW_CHUNKS = 20
 
 
+class NotSetUp(RuntimeError):
+    """Something GEARHEAD needs is missing. The message tells the person how to add it."""
+
+
 class Settings:
     anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "")
     model: str = os.getenv("GEARHEAD_MODEL", "claude-opus-4-8")
@@ -66,10 +70,10 @@ class Settings:
     def check(self) -> None:
         """Fail loudly with a friendly message if the key isn't set yet."""
         if not self.anthropic_api_key or "PASTE-YOUR-KEY" in self.anthropic_api_key:
-            raise RuntimeError(
+            raise NotSetUp(
                 "No Anthropic API key found.\n"
-                "Open C:\\Projects\\gearhead\\.env and replace the placeholder "
-                "with your real key (starts with sk-ant-)."
+                f"Add it to {PROJECT_ROOT / '.env'} as ANTHROPIC_API_KEY (it starts with sk-ant-), "
+                "or set GEARHEAD_PROVIDER=ollama to run without one."
             )
 
 
