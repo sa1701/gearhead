@@ -536,3 +536,34 @@ Set `GEARHEAD_OLLAMA_NUM_GPU=0` to force the model onto the CPU.
 `grounding_eval` tests whichever pipeline `GEARHEAD_RETRIEVAL` selects and writes one
 file per pipeline (`grounding.jsonl` for `expand`, `grounding_rerank.jsonl` for
 `rerank`), so a baseline run and a rerank run never mix.
+
+## Finding a hidden fault on a simulated car
+
+`python -m eval.car_eval 200 --seed=2027` hides faults in a simulated Patrol cooling
+system and scores the whole loop: read codes, check, repair, drive again. It uses no model.
+
+**Read this first.** The simulator and the knowledge have the same author, and the heat
+numbers and check times are assumptions. These scores compare methods with each other.
+They do not show that it works on a real car.
+
+| 200 cars per row | Planner right | Said fixed but was not | Median minutes |
+|---|---|---|---|
+| One clear fault | 100% | 0% | 30 |
+| One mild fault | 100% | 0% | 23 |
+| A fault that comes and goes | 86% | 0% | 71 |
+| Two faults at once | 92% | 8% | 48 |
+| A fault it was never taught (right = no repair) | 100% | 0% | 350 |
+
+What the owner says changes the order of the checks and never counts as proof. Told one
+symptom that does not fit the fault, the planner scored the same in every row.
+
+`python -m eval.car_ai_eval words|explain|picker` tests the local model (qwen3:8b):
+
+- **Hearing the owner.** 24 hand-written complaints: right subject in 24, exact symptoms in
+  22. Both misses added a symptom the owner did not say. The complaints have the same author
+  as the symptom list.
+- **Summaries.** In the first trial all 17 passed the automatic checks, but two read wrongly
+  to a person. One said a broken car's cooling system was "functioning properly". The model
+  is now asked only about confirmed repairs, and all 14 of those read correctly.
+- **Picking the checks itself.** On 15 cars with one clear fault (seed 501) it was right on
+  all 15, in a median of 50 minutes against 35 for the planner. The planner stays in charge.
