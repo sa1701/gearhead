@@ -2,6 +2,7 @@
 import httpx
 
 from src.ai import get_gate_provider
+from src.ai.ollama_provider import OllamaProvider
 from src.brain import diagnose, subject
 from src.brain.subject import SUBJECT_SYSTEM
 from src.brain.feature import FEATURE_SYSTEM
@@ -42,6 +43,17 @@ def test_the_gate_gets_its_own_local_model_when_one_is_set(monkeypatch):
 
     assert gate_brain is not brain
     assert gate_brain.model == "small-gate-model"
+    assert gate_brain.temperature == 0
+
+
+def test_the_gate_checks_are_steady_when_one_local_model_does_both_jobs(monkeypatch):
+    _local(monkeypatch, gate_model=None)
+    brain = OllamaProvider(model="one-model")
+
+    gate_brain = get_gate_provider(brain)
+
+    assert (gate_brain.model, gate_brain.temperature) == ("one-model", 0)
+    assert brain.temperature > 0
 
 
 def test_the_gate_model_setting_is_ignored_for_the_cloud_brain(monkeypatch):

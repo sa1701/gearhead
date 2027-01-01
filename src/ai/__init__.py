@@ -22,9 +22,13 @@ def get_gate_provider(brain: AIProvider) -> AIProvider:
     This is the answer brain, unless a separate local gate model is set. The two jobs
     suit different small models: one is better at deciding what a question is about,
     another at writing an answer that cites the manual.
+
+    A local brain runs these checks at temperature 0, so the same question gets the same
+    decision each time.
     """
-    if settings.resolved_provider() == "ollama" and settings.ollama_gate_model:
+    if settings.resolved_provider() == "ollama":
         from .ollama_provider import OllamaProvider
 
-        return OllamaProvider(model=settings.ollama_gate_model)
+        if settings.ollama_gate_model or isinstance(brain, OllamaProvider):
+            return OllamaProvider(model=settings.ollama_gate_model or brain.model, temperature=0.0)
     return brain
