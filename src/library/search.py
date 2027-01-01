@@ -38,6 +38,12 @@ def search(query: str, n: int = 5, car: str | None = None) -> list[dict]:
     return hits
 
 
+def has_manual(car: str) -> bool:
+    """True if at least one manual page for this car has been indexed."""
+    client = chromadb.PersistentClient(path=str(settings.chroma_dir))
+    return bool(client.get_or_create_collection(COLLECTION).get(where={"car": car}, limit=1, include=[])["ids"])
+
+
 def all_texts(car: str) -> list[str]:
     """Every manual chunk for a car, as plain text. For exact word lookups."""
     client = chromadb.PersistentClient(path=str(settings.chroma_dir))
