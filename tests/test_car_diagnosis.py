@@ -114,3 +114,42 @@ def test_a_cheap_check_gets_a_third_look_for_a_fault_that_comes_and_goes():
     car = _HidesTwice([Fault("charge_sensor_open")], seed=3)
     result = diagnose(car)
     assert (result.status, result.cause, car.looks) == ("fixed", "charge_sensor", 3)
+
+
+class _Readings:
+    """A car with code 28 whose checks all pass, except the ones listed, from the second look on."""
+
+    def __init__(self, bad_later=()):
+        self.bad_later, self.taken = set(bad_later), []
+
+    def read_codes(self):
+        return (28,)
+
+    def run_test(self, check_id):
+        bad = check_id in self.bad_later and check_id in self.taken
+        self.taken.append(check_id)
+        check = CHECKS[check_id]
+        good = True if check.low is None else (check.low + check.high) / 2
+        return good if not bad else (False if check.low is None else check.low / 2)
+
+    def apply_fix(self, fix): pass
+
+    def clear_codes(self): pass
+
+    def road_test(self):
+        return RoadTest(codes=(), peak_coolant_c=90.0)
+
+
+def test_the_second_look_uses_the_quick_checks_and_leaves_the_thermostat_in():
+    car = _Readings()
+    assert diagnose(car).status == "not_sure"
+    assert car.taken.count("thermostat_opening_c") == 1
+    assert car.taken.count("fan_motor_runs_on_battery") == 1
+    assert car.taken.count("fan_on_command") > 1
+
+
+def test_a_quick_check_that_fails_on_the_second_look_leads_to_the_parts_own_check():
+    car = _Readings(bad_later=("fan_on_command", "fan_motor_runs_on_battery"))
+    result = diagnose(car)
+    assert (result.status, result.cause) == ("fixed", "fan_motor")
+    assert car.taken.count("thermostat_opening_c") == 1

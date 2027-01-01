@@ -16,7 +16,7 @@ from .link import CarLink
 MAX_FIXES = 3
 ROUNDS = 2          # times through the checks before giving up
 MAX_ROUNDS = 4      # more looks are allowed while they are cheap, for a fault that comes and goes
-CHEAP_MINUTES = 200 # total work after which there is no third or fourth look
+CHEAP_MINUTES = 320  # total work after which there is no third or fourth look
 Chooser = Callable[[dict[str, float], list[str]], str]
 
 
@@ -38,6 +38,20 @@ def _checks_for(codes: tuple[int, ...]) -> list[str]:
     """The checks that could explain these codes. Testing anything else only costs time."""
     wanted = {check_id for cause in CAUSES.values() if cause.code in codes for check_id in cause.fails}
     return [check_id for check_id in CHECKS if check_id in wanted]
+
+
+def _second_look(codes: tuple[int, ...], seen: dict[str, bool], repaired: list[str]) -> list[str]:
+    """What to check again when everything was checked and nothing was proven.
+
+    The quickest check for each cause comes first: if the fan runs, its five parts need no
+    second test. Once a check has looked bad, the causes it points to get their own check.
+    """
+    wanted = set()
+    for name, cause in CAUSES.items():
+        if cause.code in codes and name not in repaired:
+            suspect = any(not seen.get(check_id, True) for check_id in cause.fails)
+            wanted.add(planner.own_check(name) if suspect else min(cause.fails, key=lambda c: CHECKS[c].minutes))
+    return [check_id for check_id in CHECKS if check_id in wanted and seen.get(check_id, True)]
 
 
 def _ready_to_repair(beliefs: dict[str, float], bad: set[str], sure_at: float) -> str | None:
@@ -66,16 +80,17 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
     result.log.append({"step": "codes", "text": "; ".join(f"Code {c}: {CODES.get(c, 'not known')}" for c in codes)})
 
     beliefs, left, seen, rounds = planner.start(codes), _checks_for(codes), {}, 1
+    looked: set[str] = set()      # checks done in this round
     while len(result.fixes_tried) < MAX_FIXES:
         cause = _ready_to_repair(beliefs, {c for c, ok in seen.items() if not ok}, sure_at)
         if cause is None:
             if not left:
-                again = [c for c in _checks_for(codes) if seen.get(c, True)]
+                again = _second_look(codes, seen, result.fixes_tried)
                 cheap = result.minutes + sum(CHECKS[c].minutes for c in again) <= CHEAP_MINUTES
                 if not again or rounds >= (MAX_ROUNDS if cheap else ROUNDS):
                     break
                 rounds += 1      # a fault that comes and goes may have been hiding, so look again
-                left = again
+                left, looked = again, set()
                 beliefs = planner.start(codes, result.fixes_tried)
                 for check_id, ok in seen.items():
                     if not ok:
@@ -86,6 +101,9 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
             check, reading = CHECKS[check_id], car.run_test(check_id)
             ok = seen[check_id] = check.is_ok(reading)
             beliefs = planner.update(beliefs, check_id, ok)
+            looked.add(check_id)
+            if rounds > 1 and not ok:
+                left += [c for c in _second_look(codes, seen, result.fixes_tried) if c not in looked and c not in left]
             result.checks_run.append(check_id)
             result.minutes += check.minutes
             result.log.append({"step": "check", "id": check_id, "text": check.label, "reading": reading,
