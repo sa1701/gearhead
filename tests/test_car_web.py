@@ -60,3 +60,18 @@ def test_a_symptom_repeated_many_times_counts_once():
     reply = client.post("/api/car/diagnose", json=many)
     assert reply.status_code == 200
     assert reply.json() == client.post("/api/car/diagnose", json=once).json()
+
+
+def test_the_page_gets_the_odds_and_the_temperature_before_and_after_the_repair():
+    body = client.post("/api/car/diagnose", json={"fault": "fan_motor_dead", "seed": 5}).json()
+    checks = [step for step in body["log"] if step["step"] == "check"]
+    assert all(0.97 < sum(step["odds"].values()) <= 1.01 for step in checks)
+    assert checks[-1]["odds"]["fan_motor"] > 0.9
+    before, after = body["first_drive"]["trace"], body["log"][-1]["trace"]
+    assert len(before) == len(after) == 40
+    assert max(before) >= 110 > max(after)
+
+
+def test_a_broken_sensor_wire_leaves_a_gap_in_the_temperature():
+    body = client.post("/api/car/diagnose", json={"fault": "sensor_open", "seed": 5}).json()
+    assert set(body["first_drive"]["trace"]) == {None} and None not in body["log"][-1]["trace"]

@@ -37,6 +37,7 @@ HEAT_DRIVE_KW, HEAT_IDLE_KW = 35.0, 12.0
 AIR_DRIVE, AIR_FAN, AIR_STILL = 1.0, 0.45, 0.05
 HEAT_CAPACITY_KJ = 60.0
 STEP_S = 5
+TRACE_S = 30
 
 
 @dataclass(frozen=True)
@@ -141,13 +142,15 @@ class SimulatedCar:
         max_open = 1.0 - 0.85 * now.get("thermostat_stuck", 0)
         extra_heat = 15.0 * now.get("head_gasket", 0)
 
-        temp, peak_seen, codes = 60.0, 0.0, set()
+        temp, peak_seen, codes, trace = 60.0, 0.0, set(), []
         if now.keys() & {"charge_sensor_open", "charge_supply_open", "charge_ground_open"}:
             codes.add(33)          # an open circuit holds the signal at 5 V
         steps = 20 * 60 // STEP_S
         for i in range(steps):
             volts = self.__sensor_volts(now, temp)
             sensor_bad = volts > SENSOR_HIGH_V or volts < SENSOR_LOW_V
+            if i % (TRACE_S // STEP_S) == 0:
+                trace.append(None if sensor_bad else round(temp_from_volts(volts), 1))
             if sensor_bad:
                 codes.add(13)
                 fan_wanted = True      # assumption: the fan runs when the sensor cannot be trusted
@@ -168,7 +171,7 @@ class SimulatedCar:
             heat_out = air * radiator * flow * opening * filled * (temp - AMBIENT_C)
             temp = min(135.0, temp + (heat_in - heat_out) * STEP_S / HEAT_CAPACITY_KJ)
         self.__codes |= codes
-        return RoadTest(tuple(sorted(codes)), round(peak_seen + self.__rng.gauss(0, 0.5), 1))
+        return RoadTest(tuple(sorted(codes)), round(peak_seen + self.__rng.gauss(0, 0.5), 1), tuple(trace))
 
     def run_test(self, test_id: str) -> float | bool:
         now, noise = self.__showing(), self.__rng.gauss

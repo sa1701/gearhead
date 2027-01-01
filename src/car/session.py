@@ -34,6 +34,11 @@ def _page(page: int) -> dict:
     return {"source_file": SOURCE_FILE, "page": page}
 
 
+def _odds(beliefs: dict[str, float]) -> dict[str, float]:
+    """How likely each cause looks at this point, for showing the reasoning. Tiny odds are left out."""
+    return {cause: round(belief, 3) for cause, belief in beliefs.items() if belief >= 0.0005}
+
+
 def _checks_for(codes: tuple[int, ...]) -> list[str]:
     """The checks that could explain these codes. Testing anything else only costs time."""
     wanted = {check_id for cause in CAUSES.values() if cause.code in codes for check_id in cause.fails}
@@ -81,6 +86,7 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
 
     beliefs, left, seen, rounds = planner.start(codes), _checks_for(codes), {}, 1
     looked: set[str] = set()      # checks done in this round
+    result.log[-1]["odds"] = _odds(beliefs)
     while len(result.fixes_tried) < MAX_FIXES:
         cause = _ready_to_repair(beliefs, {c for c, ok in seen.items() if not ok}, sure_at)
         if cause is None:
@@ -107,7 +113,9 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
             result.checks_run.append(check_id)
             result.minutes += check.minutes
             result.log.append({"step": "check", "id": check_id, "text": check.label, "reading": reading,
-                               "unit": check.unit, "ok": ok, "warning": check.warning, **_page(check.page)})
+                               "unit": check.unit, "ok": ok, "warning": check.warning,
+                               "low": check.low, "high": check.high, "minutes": check.minutes,
+                               "odds": _odds(beliefs), **_page(check.page)})
             continue
 
         known, belief = CAUSES[cause], beliefs[cause]
@@ -118,7 +126,7 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
         cured = not after.codes
         result.log.append({"step": "fix", "cause": cause, "text": known.fix_label, "because": known.label,
                            "belief": round(belief, 3), "confirmed": cured,
-                           "peak_coolant_c": after.peak_coolant_c, **_page(known.page)})
+                           "peak_coolant_c": after.peak_coolant_c, "trace": list(after.trace), **_page(known.page)})
         if cured:
             result.status, result.cause = "fixed", cause
             return result

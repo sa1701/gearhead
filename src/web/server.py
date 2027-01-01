@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field
 
 from ..brain.interview import DiagnosisSession
 from ..car import explain as car_explain, intake
+from ..car.knowledge import CAUSES
+from ..car.link import RoadTest
 from ..car.session import Result, diagnose as diagnose_car
 from ..car.simulator import DEMO_FAULTS, Fault, SimulatedCar
 from ..config import settings
@@ -103,7 +105,7 @@ def car_hear(req: ComplaintReq):
             "symptoms": [{"id": s, "label": intake.SYMPTOMS[s].label} for s in heard.symptoms]}
 
 
-def _run_car(req: CarReq, seed: int) -> tuple[Result, str]:
+def _run_car(req: CarReq, seed: int) -> tuple[Result, str, RoadTest]:
     """The same request and seed always give the same car and the same diagnosis."""
     if req.fault != "random" and req.fault not in DEMO_FAULTS:
         raise HTTPException(400, "Pick a fault from the list.")
@@ -112,16 +114,18 @@ def _run_car(req: CarReq, seed: int) -> tuple[Result, str]:
     rng = random.Random(seed)
     name = rng.choice(list(DEMO_FAULTS)) if req.fault == "random" else req.fault
     car = SimulatedCar([] if name == "none" else [Fault(name, rng.uniform(0.9, 1))], seed)
-    car.road_test()
-    return diagnose_car(car, choose=intake.chooser(req.symptoms)), name
+    first_drive = car.road_test()
+    return diagnose_car(car, choose=intake.chooser(req.symptoms)), name, first_drive
 
 
 @app.post("/api/car/diagnose")
 def car_diagnose(req: CarReq):
     """Hide a fault in a simulated car, diagnose it, and only then reveal what it was."""
     seed = random.randrange(10**9) if req.seed is None else req.seed
-    result, name = _run_car(req, seed)
-    return {**asdict(result), "hidden_fault": DEMO_FAULTS[name], "seed": seed, "simulated": True}
+    result, name, first_drive = _run_car(req, seed)
+    return {**asdict(result), "hidden_fault": DEMO_FAULTS[name], "hidden_id": name, "seed": seed, "simulated": True,
+            "first_drive": asdict(first_drive),
+            "causes": {cause: known.label for cause, known in CAUSES.items()}}
 
 
 @app.post("/api/car/explain")
