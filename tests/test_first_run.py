@@ -30,11 +30,11 @@ def test_the_local_ai_is_not_running(monkeypatch):
 
 
 def test_the_model_was_never_downloaded(monkeypatch):
-    missing = httpx.Response(404, json={"error": "model not found"}, request=httpx.Request("POST", "http://ollama/api/chat"))
-    monkeypatch.setattr(ollama_provider.httpx, "get", lambda *args, **kwargs: None)
-    monkeypatch.setattr(ollama_provider.httpx, "post", lambda *args, **kwargs: missing)
+    have = httpx.Response(200, json={"models": [{"name": "qwen3:8b"}, {"name": "mine:latest"}]})
+    monkeypatch.setattr(ollama_provider.httpx, "get", lambda *args, **kwargs: have)
     with pytest.raises(NotSetUp, match="ollama pull some-model"):
-        ollama_provider.OllamaProvider(model="some-model").complete("s", [{"role": "user", "content": "q"}])
+        ollama_provider.OllamaProvider(model="some-model")
+    assert ollama_provider.OllamaProvider(model="qwen3:8b") and ollama_provider.OllamaProvider(model="mine")
 
 
 def test_no_manual_is_loaded(monkeypatch):

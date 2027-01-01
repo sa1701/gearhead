@@ -41,13 +41,16 @@ class OllamaProvider(AIProvider):
         self.host = settings.ollama_host.rstrip("/")
         self.last_usage = None  # token usage from the most recent call
         try:
-            httpx.get(f"{self.host}/api/tags", timeout=3)
+            reply = httpx.get(f"{self.host}/api/tags", timeout=3)
+            here = {name for m in reply.json()["models"] for name in (m["name"], m["name"].removesuffix(":latest"))}
         except Exception as e:
             raise NotSetUp(
                 f"Can't reach Ollama at {self.host} — is it running?\n"
                 f"Start it with `ollama serve`, and fetch the model once with "
                 f"`ollama pull {self.model}`."
             ) from e
+        if self.model not in here:
+            raise NotSetUp(f"The model {self.model} is not on this computer yet. Fetch it once with `ollama pull {self.model}`.")
 
     def complete(
         self,
@@ -81,8 +84,6 @@ class OllamaProvider(AIProvider):
         if schema:      # Ollama then only allows replies that fit this JSON schema
             body["format"] = schema
         resp = httpx.post(f"{self.host}/api/chat", json=body, timeout=self.timeout)
-        if resp.status_code == 404:
-            raise NotSetUp(f"The model {self.model} is not on this computer yet. Fetch it once with `ollama pull {self.model}`.")
         resp.raise_for_status()
         data = resp.json()
         self.last_usage = _Usage(data.get("prompt_eval_count", 0), data.get("eval_count", 0))
