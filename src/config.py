@@ -64,12 +64,15 @@ class Settings:
     def resolved_provider(self) -> str:
         if self.provider in ("claude", "ollama"):
             return self.provider
-        has_key = bool(self.anthropic_api_key) and "PASTE-YOUR-KEY" not in self.anthropic_api_key
-        return "claude" if has_key else "ollama"
+        return "claude" if self._has_key() else "ollama"
+
+    def _has_key(self) -> bool:
+        """False for an empty key and for the placeholder in .env.example."""
+        return bool(self.anthropic_api_key) and "your-key" not in self.anthropic_api_key.lower()
 
     def check(self) -> None:
         """Fail loudly with a friendly message if the key isn't set yet."""
-        if not self.anthropic_api_key or "PASTE-YOUR-KEY" in self.anthropic_api_key:
+        if not self._has_key():
             raise NotSetUp(
                 "No Anthropic API key found.\n"
                 f"Add it to {PROJECT_ROOT / '.env'} as ANTHROPIC_API_KEY (it starts with sk-ant-), "
