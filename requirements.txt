@@ -1,9 +1,11 @@
-# GEARHEAD dependencies
-anthropic>=0.40        # Claude API (the brain)
-python-dotenv>=1.0     # loads the secret key from .env
-pymupdf>=1.24          # reads manual PDFs (text + images)
-chromadb>=0.5          # local search database (the Library)
-fastapi>=0.115         # the web app body
-uvicorn>=0.30          # runs the local web server
-flashrank>=0.2         # local reranker (small ONNX cross-encoder, CPU only)
-sentry-sdk>=2.0  # error tracking + tracing
+# GEARHEAD dependencies. Each upper limit is the next major version, which was not tested.
+anthropic>=0.40,<3     # Claude API (the brain)
+python-dotenv>=1.0,<2  # loads the secret key from .env
+pymupdf>=1.24,<3       # reads manual PDFs (text + images)
+chromadb>=0.5,<2       # local search database (the Library)
+tokenizers<1           # used by chromadb, which does not work with version 1 yet
+fastapi>=0.115,<1      # the web app body
+uvicorn>=0.30,<1       # runs the local web server
+httpx>=0.27,<1         # talks to the local model server
+flashrank>=0.2,<0.3    # local reranker (small ONNX cross-encoder, CPU only)
+sentry-sdk[fastapi]>=2.0,<3  # error tracking + tracing (version 3 dropped options we use)
