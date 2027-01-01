@@ -36,6 +36,7 @@ if settings.sentry_dsn:
         dsn=settings.sentry_dsn,
         send_default_pii=False,
         max_request_body_size="never",     # the body is what the person typed
+        include_local_variables=False,     # so are many of the variables
         traces_sample_rate=1.0,
     )
 
