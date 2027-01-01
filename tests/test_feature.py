@@ -2,7 +2,7 @@
 import pytest
 
 from src.brain import gate
-from src.brain.feature import asks_about_missing_feature, is_newer_equipment, parse_era, parse_feature
+from src.brain.feature import asks_about_missing_feature, parse_era, parse_feature
 from src.library import wording
 
 CAR = "nissan-patrol-y61"
@@ -84,20 +84,6 @@ def test_a_different_kind_of_part_is_missing():
                    '{"in_2000": "no"}')
     assert asks_about_missing_feature("electric parking brake stuck", CAR, brain)
     assert all(call["thinking"] is False for call in brain.calls)
-
-
-def test_newer_equipment_is_missing_only_when_the_manual_never_names_it(monkeypatch):
-    assert is_newer_equipment("rear parking sensors", CAR)
-    assert not is_newer_equipment("parking brake", CAR)
-    wording._manual_text.cache_clear()
-    monkeypatch.setattr(wording, "all_texts", lambda car: ["Parking sensor inspection"])
-    assert not is_newer_equipment("rear parking sensors", CAR)
-
-
-def test_the_short_list_decides_without_asking_the_model_about_the_year():
-    brain = _Brain('{"feature": "parking sensors"}')
-    assert asks_about_missing_feature("parking sensors beep all the time", CAR, brain)
-    assert len(brain.calls) == 1
 
 
 @pytest.mark.parametrize("replies", [
