@@ -13,6 +13,10 @@ def test_the_page_loads():
     assert "simulated" in client.get("/car").text
 
 
+def test_the_main_page_links_to_it():
+    assert 'href="/car"' in client.get("/").text
+
+
 @pytest.mark.parametrize("fault", sorted(DEMO_FAULTS))
 def test_every_fault_on_the_list_runs(fault):
     body = client.post("/api/car/diagnose", json={"fault": fault, "seed": 5}).json()
