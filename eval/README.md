@@ -84,6 +84,30 @@ choosing the design (70% and 70%).
 
 The old path is still there: set `GEARHEAD_RETRIEVAL=expand`.
 
+### Second round, January 2027: nothing beat the current search
+
+The labels were corrected after the table above, and the current search now scores 71% at
+page@6 on the same 112 questions. Ideas were compared on one half (56 questions, where the
+current search gets 68%). Only the best one was then run on the other half.
+
+| Change (first half) | page@6 | Kept? |
+|---|---|---|
+| Larger rerankers over 40 or 80 candidates (gte-modernbert, mxbai-base, bge-v2-m3) | 64% to 70% | No |
+| The same rerankers on a MiniLM shortlist, or fused with it (17 variants in all) | 64% to 75% | No. Best of many, p = 0.22 |
+| Page headings added to each chunk, 80 candidates, one result per page | 75% | Went to the second half |
+
+On the unseen half the last one scored 71% against 75% for the current search. Over all 112
+it gained 8 questions and lost 6 (p = 0.79), so it was dropped. It did raise page@20 from
+80% to 87%, which may matter to a model that reads 20 chunks.
+
+Why questions miss (18 in the first half): about a third land one page away from the gold
+page, and several are too vague to have one right page ("My Patrol won't start"). For about
+half, the page was not among the 40 candidates.
+
+MiniLM's scores depend on the batch, by up to 0.19 on one question, because the model is
+quantized. Changing the batch size left page@6 the same, but the gate threshold would need
+checking again before changing it in the app.
+
 ## Coverage gate results
 
 The first answer runs showed the local model (qwen2.5 7B) does not hold the safety
