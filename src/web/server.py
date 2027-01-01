@@ -33,14 +33,16 @@ from ..sound.explain import with_explanation
 if settings.sentry_dsn:
     sentry_sdk.init(
         dsn=settings.sentry_dsn,
-        send_default_pii=True,
+        send_default_pii=False,
         traces_sample_rate=1.0,
     )
 
 app = FastAPI(title="GEARHEAD")
 
 STATIC = Path(__file__).parent / "static"
-SESSIONS: dict[str, DiagnosisSession] = {}
+SESSIONS: dict[str, DiagnosisSession] = {}     # oldest first
+MAX_SESSIONS = 200
+MAX_TEXT = 2000        # characters in one question or answer
 
 # Ensure the rendered-image folder exists before we mount it as static.
 settings.images_dir.mkdir(parents=True, exist_ok=True)
@@ -55,13 +57,13 @@ def not_set_up(request: Request, error: NotSetUp):
 
 
 class StartReq(BaseModel):
-    problem: str
+    problem: str = Field(max_length=MAX_TEXT)
     car: str = "nissan-patrol-y61"
 
 
 class AnswerReq(BaseModel):
     session_id: str
-    answer: str
+    answer: str = Field(max_length=MAX_TEXT)
 
 
 class SessionReq(BaseModel):
@@ -166,6 +168,8 @@ def start(req: StartReq):
     session = DiagnosisSession(req.problem.strip(), car=req.car)
     sid = uuid.uuid4().hex
     SESSIONS[sid] = session
+    while len(SESSIONS) > MAX_SESSIONS:
+        SESSIONS.pop(next(iter(SESSIONS)), None)
     step = session.start()
     step["session_id"] = sid
     step["sections"] = len(session.sources())  # for the SOURCES mini-readout
