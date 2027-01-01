@@ -22,7 +22,7 @@ Tell GEARHEAD what's wrong — in plain words (*"my brakes shudder when I slow d
 It runs locally. In Claude mode, the question, the manual excerpts and the diagram pages go to the language model. In **Ollama mode, your questions and manuals stay on your machine**, and it is free. The first run downloads the models it needs. After that it works offline. Error reports go to Sentry only if you set a key for it.
 
 ### Why it's built this way
-- **Grounded, not guessed.** Answers are built from pages of the real manual and are told to cite them. If the manual does not seem to cover the question, GEARHEAD says so, because a wrong car repair is a safety risk. Neither works every time with a small local model: on unseen questions the best setup cited a correct page for 80% of answerable questions and still answered 30% of those it should have refused. See [eval/README.md](eval/README.md).
+- **Grounded, not guessed.** Answers are built from pages of the real manual and are told to cite them. If the manual does not seem to cover the question, GEARHEAD says so, because a wrong car repair is a safety risk. Neither works every time with a small local model: in a November 2026 test on 60 unseen questions, the best setup cited a correct page for 24 of the 30 it should answer, and answered 9 of the 30 it should have refused. The checks added since then have only been scored on their own. See [eval/README.md](eval/README.md).
 - **Reads diagrams.** Manual pages are rendered to images and, in Claude mode, passed to a multimodal model that interprets labelled engineering diagrams (e.g. distinguishing a front vs. rear brake caliper schematic). Ollama mode still renders and shows the cited diagram pages — captioned from the manual's own metadata instead of vision.
 - **Built for one car first.** It is set up for the Nissan Patrol (Y61). Adding a second car by dropping in its manual is the goal, and it is not proven yet.
 
@@ -137,7 +137,7 @@ GEARHEAD_PROVIDER=ollama
 GEARHEAD_OLLAMA_MODEL=qwen2.5:7b-instruct
 ```
 
-For better answers, also pull `qwen3:8b`, set it as `GEARHEAD_OLLAMA_MODEL` and set `GEARHEAD_OLLAMA_GATE_MODEL=qwen2.5:7b-instruct`. In the tests this pair cited the correct page for 80% of questions, against 47% for qwen2.5 alone. It is slower and uses more memory.
+For better answers, also pull `qwen3:8b`, set it as `GEARHEAD_OLLAMA_MODEL` and set `GEARHEAD_OLLAMA_GATE_MODEL=qwen2.5:7b-instruct`. In that November test the pair cited the correct page for 24 of 30 answerable questions, against 14 of 30 for qwen2.5 alone. It also answered slightly more of the questions it should have refused (9 of 30 against 7), and it is slower and uses more memory.
 
 With no `ANTHROPIC_API_KEY` set, GEARHEAD picks Ollama automatically. The UI's engine badge shows which brain is under the hood. It was built on a laptop with an 8 GB GPU, which gets hot on long runs.
 
