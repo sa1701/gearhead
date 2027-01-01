@@ -47,6 +47,7 @@ def test_words_in_manual(words, found):
     ("bonnets and a bonneted truck", "hoods and a bonneted truck"),   # whole words only
     ("the clockspring and both UJs", "the spiral cable and both journal bearings"),
     ("the parking brake is loose", "the parking brake is loose"),
+    ("my clock\u017fpring clicks", "my clock\u017fpring clicks"),   # odd letters are left alone
     ("my dynamo is cooked", "my dynamo is cooked"),          # this manual has no name for it
     ("", ""),
 ])

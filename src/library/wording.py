@@ -191,4 +191,9 @@ def in_manual_words(question: str, car: str) -> str:
     pattern, swaps = _swaps(car)
     if pattern is None:
         return question
-    return pattern.sub(lambda m: swaps[m.group(1).lower()] + m.group(2).lower(), question)
+
+    def swap(m: re.Match) -> str:       # a few odd letters match without case but lower() leaves them
+        name = swaps.get(m.group(1).lower())
+        return name + m.group(2).lower() if name else m.group()
+
+    return pattern.sub(swap, question)
