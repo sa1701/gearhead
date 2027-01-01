@@ -153,3 +153,14 @@ def test_a_quick_check_that_fails_on_the_second_look_leads_to_the_parts_own_chec
     result = diagnose(car)
     assert (result.status, result.cause) == ("fixed", "fan_motor")
     assert car.taken.count("thermostat_opening_c") == 1
+
+
+def test_a_repair_that_did_not_cure_it_comes_with_the_new_odds():
+    for seed in range(40):
+        car = SimulatedCar([Fault("fan_motor_dead", 1.0), Fault("cap_weak", 1.0)], seed)
+        failed = [step for step in diagnose(car).log if step["step"] == "fix" and not step["confirmed"]]
+        for step in failed:
+            assert step["odds"] and step["cause"] not in step["odds"]
+        if failed:
+            return
+    raise AssertionError("no seed needed a second repair")

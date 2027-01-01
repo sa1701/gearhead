@@ -15,6 +15,7 @@ class RoadTest:
     codes: tuple[int, ...]
     peak_coolant_c: float   # as the engine computer sees it, not the true temperature
     trace: tuple[float | None, ...] = ()   # the same temperature every 30 s, None when the signal is out of range
+    fan: tuple[bool, ...] = ()             # was the cooling fan running at those same moments
 
 
 class CarLink(Protocol):

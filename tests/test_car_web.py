@@ -75,3 +75,11 @@ def test_the_page_gets_the_odds_and_the_temperature_before_and_after_the_repair(
 def test_a_broken_sensor_wire_leaves_a_gap_in_the_temperature():
     body = client.post("/api/car/diagnose", json={"fault": "sensor_open", "seed": 5}).json()
     assert set(body["first_drive"]["trace"]) == {None} and None not in body["log"][-1]["trace"]
+
+
+def test_the_fan_shown_is_the_fan_in_the_run():
+    body = client.post("/api/car/diagnose", json={"fault": "fan_motor_dead", "seed": 5}).json()
+    before, after = body["first_drive"], body["log"][-1]
+    assert not any(before["fan"])                       # dead motor, however hot it gets
+    assert any(after["fan"]) and len(after["fan"]) == len(after["trace"])
+    assert all(temp >= 95 for temp, on in zip(after["trace"], after["fan"]) if on)

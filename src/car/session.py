@@ -101,7 +101,8 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
                 for check_id, ok in seen.items():
                     if not ok:
                         beliefs = planner.update(beliefs, check_id, ok)
-                result.log.append({"step": "again", "text": "Nothing proven yet. Checking again in case the fault comes and goes."})
+                result.log.append({"step": "again", "text": "Nothing proven yet. Checking again in case the fault comes and goes.",
+                                   "odds": _odds(beliefs)})
             check_id = choose(beliefs, left)
             left.remove(check_id)
             check, reading = CHECKS[check_id], car.run_test(check_id)
@@ -126,7 +127,8 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
         cured = not after.codes
         result.log.append({"step": "fix", "cause": cause, "text": known.fix_label, "because": known.label,
                            "belief": round(belief, 3), "confirmed": cured,
-                           "peak_coolant_c": after.peak_coolant_c, "trace": list(after.trace), **_page(known.page)})
+                           "peak_coolant_c": after.peak_coolant_c, "trace": list(after.trace),
+                           "fan": list(after.fan), **_page(known.page)})
         if cured:
             result.status, result.cause = "fixed", cause
             return result
@@ -138,6 +140,7 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
         beliefs = planner.start(codes, result.fixes_tried)
         for check_id, ok in seen.items():
             beliefs = planner.update(beliefs, check_id, ok)
+        result.log[-1]["odds"] = _odds(beliefs)
     result.log.append({"step": "stop", "text": "The checks do not prove a cause I know. "
                                                "I am not going to guess at a repair."})
     return result
