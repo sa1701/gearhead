@@ -123,7 +123,7 @@ async function play(run) {
       await wait(2200);
     } else if (s.step === "check") {
       const part = PLACE_OF[s.id], pace = Math.max(0.45, 1 - quick++ * 0.06);       // long hunts speed up
-      look(part); tag(part, s.text);
+      look(part); tag(part, s.text); say(s.text, "Checking this now.");
       await wait(900 * pace);
       minutes += s.minutes; checks++;
       showCheck(s); clock(); showOdds(odds, run.causes, repaired);

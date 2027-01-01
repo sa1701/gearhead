@@ -133,7 +133,8 @@ async function loadGhost(material) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   loader.setDRACOLoader(new DRACOLoader().setDecoderPath("/static/vendor/three/addons/libs/draco/gltf/"));
-  const source = (await loader.loadAsync(`/static/cars/${car.model_lite || car.model}`)).scene;
+  const full = () => loader.loadAsync(`/static/cars/${car.model}`);
+  const source = (await (car.model_lite ? loader.loadAsync(`/static/cars/${car.model_lite}`).catch(full) : full())).scene;
   source.rotation.set(...(car.upright || [0, 0, 0]).map(THREE.MathUtils.degToRad));
   source.traverse((o) => { if (o.isMesh) o.material = material; });
   const body = new THREE.Group();

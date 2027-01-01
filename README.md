@@ -19,12 +19,12 @@ Python · FastAPI · Retrieval-Augmented Generation · Multimodal LLM · Ollama 
 
 Tell GEARHEAD what's wrong — in plain words (*"my brakes shudder when I slow down"*) or as an OBD fault code — and it interviews you like a mechanic, one question at a time, then returns a **grounded, cited fix**: the steps, the real labelled diagram from the service manual, and the exact page it came from.
 
-It runs locally. In Claude mode the only thing that leaves your machine is the call to the language model — and in **Ollama mode, nothing leaves at all**: the whole pipeline runs offline on your own GPU, for free.
+It runs locally. In Claude mode, the question, the manual excerpts and the diagram pages go to the language model. In **Ollama mode, your questions and manuals stay on your machine**, and it is free. The first run downloads the models it needs. After that it works offline. Error reports go to Sentry only if you set a key for it.
 
 ### Why it's built this way
-- **Grounded, not guessed.** Every answer is retrieved from real manuals and cites its source page. If the manuals don't cover it, GEARHEAD says so instead of hallucinating — because a wrong car repair is a safety risk.
+- **Grounded, not guessed.** Answers are built from pages of the real manual and are told to cite them. If the manual does not seem to cover the question, GEARHEAD says so, because a wrong car repair is a safety risk. Neither works every time with a small local model: in a November 2026 test on 60 unseen questions, the best setup cited a correct page for 24 of the 30 it should answer, and answered 9 of the 30 it should have refused. The checks added since then have only been scored on their own. See [eval/README.md](eval/README.md).
 - **Reads diagrams.** Manual pages are rendered to images and, in Claude mode, passed to a multimodal model that interprets labelled engineering diagrams (e.g. distinguishing a front vs. rear brake caliper schematic). Ollama mode still renders and shows the cited diagram pages — captioned from the manual's own metadata instead of vision.
-- **Add a car = drop a PDF.** The ingestion pipeline is car-agnostic; the hero car is the Nissan Patrol (Y61), the most common vehicle across the Gulf region.
+- **Built for one car first.** It is set up for the Nissan Patrol (Y61). Adding a second car by dropping in its manual is the goal, and it is not proven yet.
 
 ---
 
@@ -60,13 +60,15 @@ It runs locally. In Claude mode the only thing that leaves your machine is the c
   - **Finding the page.** The first pipeline put a correct page in the top 6 for 41% of questions. Searching wide and then reranking lifted that to 69%.
   - **Refusing what it should.** A held-out test showed the gate letting through questions about parts the car does not have, such as an electric parking brake. A feature check raised the share it declines from 19 of 30 to 28 of 30, on questions written by a model that had not seen the rule. That was before the name swap below, which has since let one such question through. On 100 newer blind questions, a close earlier version declined 33 of 40 missing features and wrongly refused 7 of 60 good questions.
   - **Known weak spot.** The gate turns away good questions when the owner uses an everyday name for a part. Swapping those names for the manual's own ("handbrake" becomes "parking brake") cut that from 17 of 36 to 10 of 36 on a blind set. Two of those seven passed by chance, not because of the swap.
-- **End-to-end tested** via FastAPI's `TestClient` (full flow + diagram serving).
+- **Tested on every change.** GitHub runs the unit and web tests on each pull request. They need no manual, key or model. The full flow with a real manual and model is checked with `python test_web.py`.
 
 ---
 
 ## Fault finding on a simulated car
 
 GEARHEAD can also work a fault through from start to finish. Open `/car`, or use the "Fault demo" link on the main page. A simulated Patrol has a hidden fault in its cooling system (codes 13 and 28) or its charge air sensor circuit (code 33). GEARHEAD reads the codes, picks the most useful check for the time it takes, makes the repair, then drives the car again to see if the fault is gone. If nothing it knows explains the fault, it says so and repairs nothing.
+
+<img src="docs/fault-hunt.jpg" alt="The fault hunt: a see-through Patrol with its cooling fan glowing, a list of suspects with the fan motor at 95%, and the temperature before and after the repair" width="820" />
 
 The page shows the hunt in 3D. The Patrol turns see-through and the camera moves to each part as it is checked. A board shows how likely each cause is after every reading, and a chart compares the same drive before and after the repair. The readings, odds and temperatures come from the simulator run. The engine bay is a simplified drawing, not the real layout.
 
@@ -135,9 +137,13 @@ GEARHEAD_PROVIDER=ollama
 GEARHEAD_OLLAMA_MODEL=qwen2.5:7b-instruct
 ```
 
-With no `ANTHROPIC_API_KEY` set, GEARHEAD picks Ollama automatically. The UI's engine badge shows which brain is under the hood. Runs comfortably on an 8 GB GPU.
+For better answers, also pull `qwen3:8b`, set it as `GEARHEAD_OLLAMA_MODEL` and set `GEARHEAD_OLLAMA_GATE_MODEL=qwen2.5:7b-instruct`. In that November test the pair cited the correct page for 24 of 30 answerable questions, against 14 of 30 for qwen2.5 alone. It also answered slightly more of the questions it should have refused (9 of 30 against 7), and it is slower and uses more memory.
 
-See **BLUEPRINT.md** for the full design rationale and build log.
+With no `ANTHROPIC_API_KEY` set, GEARHEAD picks Ollama automatically. The UI's engine badge shows which brain is under the hood. It was built on a laptop with an 8 GB GPU, which gets hot on long runs.
+
+To run the tests: `pip install -r requirements-dev.txt`, then `pytest`.
+
+**BLUEPRINT.md** has the original design notes and early build log.
 
 ---
 
@@ -168,7 +174,7 @@ gearhead/
 
 - **3D engine:** [three.js](https://threejs.org) r170, MIT licence. A copy is kept in `src/web/static/vendor/three` so the app runs offline.
 - **3D car model:** "Nissan Patrol (Y61) 5door 2004" by Nieve5677 on [Sketchfab](https://skfb.ly/pvJSp), listed as Creative Commons Attribution 4.0. The model file is not in this repository. To see the car, download it yourself and save it as `src/web/static/cars/nissan-patrol-y61.glb`. Without it the app draws a plain stand-in.
-- **Fonts:** Outfit and Inter, SIL Open Font License, loaded from Google Fonts.
+- **Fonts:** Outfit and Inter, SIL Open Font License. Copies are kept in `src/web/static/fonts`.
 - **Reranker:** ms-marco-MiniLM-L-12-v2, run through flashrank.
 
 ## ⚠️ Disclaimer & legal note
