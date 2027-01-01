@@ -7,6 +7,8 @@
 
 Python · FastAPI · Retrieval-Augmented Generation · Multimodal LLM · Ollama · ChromaDB · PyMuPDF
 
+[![tests](https://github.com/sa1701/gearhead/actions/workflows/tests.yml/badge.svg)](https://github.com/sa1701/gearhead/actions/workflows/tests.yml)
+
 <img src="docs/showroom.jpg" alt="GEARHEAD start screen: a Nissan Patrol Y61 in 3D on a mirror floor at dusk, with a bar to describe the problem" width="820" />
 
 </div>
@@ -95,6 +97,8 @@ On 200 simulated cars per group it fixed every car with one clear fault, 94% of 
 ---
 
 ## Running it locally
+
+**Quickest look, with no manual, API key or AI model:** do steps 1, 2 and 5 below, then open `http://127.0.0.1:8000/car`. Hide a fault in the simulated Patrol and watch GEARHEAD find it.
 
 ```bash
 # 1. create + activate a virtual environment
