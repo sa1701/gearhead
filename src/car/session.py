@@ -2,7 +2,7 @@
 
 A fix only counts as confirmed when the codes are cleared, the car is driven, and the
 fault does not come back. If it does come back, GEARHEAD admits the fix was wrong and
-carries on with what it has learned.
+looks for a second fault.
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from .knowledge import CAUSES, CHECKS, CODES, SOURCE_FILE
 from .link import CarLink
 
 MAX_FIXES = 3
+MAX_ROUNDS = 2      # times through the checks before giving up
 Chooser = Callable[[dict[str, float], list[str]], str]
 
 
@@ -31,6 +32,20 @@ def _page(page: int) -> dict:
     return {"source_file": SOURCE_FILE, "page": page}
 
 
+def _ready_to_repair(beliefs: dict[str, float], bad: set[str], sure_at: float) -> str | None:
+    """The cause to repair now, or None. A part is only repaired if its own check looked bad.
+
+    Being the last one left is not enough: the real fault may be something not on the list.
+    """
+    for cause, belief in sorted(beliefs.items(), key=lambda item: -item[1]):
+        if cause == planner.UNKNOWN or belief == 0:
+            continue
+        own = planner.own_check(cause)
+        if own in bad and (planner.points_to_one_cause(own) or belief >= sure_at):
+            return cause
+    return None
+
+
 def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float = planner.SURE_AT) -> Result:
     result = Result(status="not_sure")
     codes = car.read_codes() or car.road_test().codes
@@ -40,27 +55,32 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
         return result
     result.log.append({"step": "codes", "text": "; ".join(f"Code {c}: {CODES.get(c, 'not known')}" for c in codes)})
 
-    beliefs = planner.start(codes)
-    left = list(CHECKS)
+    beliefs, left, seen, rounds = planner.start(codes), list(CHECKS), {}, 1
     while len(result.fixes_tried) < MAX_FIXES:
-        cause, belief = planner.leader(beliefs)
-        if belief < sure_at and left:
+        cause = _ready_to_repair(beliefs, {c for c, ok in seen.items() if not ok}, sure_at)
+        if cause is None:
+            if not left:
+                if rounds == MAX_ROUNDS:
+                    break
+                rounds += 1      # a fault that comes and goes may have been hiding, so look again
+                left = [c for c in CHECKS if seen.get(c, True)]
+                beliefs = planner.start(codes, result.fixes_tried)
+                for check_id, ok in seen.items():
+                    if not ok:
+                        beliefs = planner.update(beliefs, check_id, ok)
+                result.log.append({"step": "again", "text": "Nothing proven yet. Checking again in case the fault comes and goes."})
             check_id = choose(beliefs, left)
             left.remove(check_id)
             check, reading = CHECKS[check_id], car.run_test(check_id)
-            ok = check.is_ok(reading)
+            ok = seen[check_id] = check.is_ok(reading)
             beliefs = planner.update(beliefs, check_id, ok)
             result.checks_run.append(check_id)
             result.minutes += check.minutes
             result.log.append({"step": "check", "id": check_id, "text": check.label, "reading": reading,
                                "unit": check.unit, "ok": ok, "warning": check.warning, **_page(check.page)})
             continue
-        if cause == planner.UNKNOWN or belief < sure_at:
-            result.log.append({"step": "stop", "text": "The checks do not point to one cause I know. "
-                                                       "I am not going to guess at a repair."})
-            return result
 
-        known = CAUSES[cause]
+        known, belief = CAUSES[cause], beliefs[cause]
         car.apply_fix(known.fix)
         car.clear_codes()
         result.fixes_tried.append(cause)
@@ -72,5 +92,14 @@ def diagnose(car: CarLink, choose: Chooser = planner.best_check, sure_at: float 
         if cured:
             result.status, result.cause = "fixed", cause
             return result
-        beliefs = planner.rule_out(beliefs, cause)
+        # Still not right, so there may be a second fault. Keep the readings this part could
+        # not have caused, and take the others again now that it is repaired.
+        codes, rounds = after.codes, 1
+        seen = {c: ok for c, ok in seen.items() if c not in known.fails}
+        left = [c for c in CHECKS if c not in seen]
+        beliefs = planner.start(codes, result.fixes_tried)
+        for check_id, ok in seen.items():
+            beliefs = planner.update(beliefs, check_id, ok)
+    result.log.append({"step": "stop", "text": "The checks do not prove a cause I know. "
+                                               "I am not going to guess at a repair."})
     return result

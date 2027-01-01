@@ -67,3 +67,20 @@ def test_a_fix_that_does_not_cure_the_car_is_never_called_fixed():
 def test_hot_coolant_checks_carry_a_warning():
     for check_id in ("cap_relief_kpa", "cooling_pressure_hold_kpa", "coolant_level_ok"):
         assert "hot" in CHECKS[check_id].warning.lower()
+
+
+@pytest.mark.parametrize("name", ["ecm_fan_driver_dead", "water_pump_slip"])
+@pytest.mark.parametrize("seed", range(15))
+def test_no_part_is_replaced_by_elimination(name, seed):
+    assert diagnose(SimulatedCar([Fault(name, 0.9)], seed=seed)).fixes_tried == []
+
+
+def test_a_second_fault_is_found_after_the_first_repair():
+    car = SimulatedCar([Fault("fan_relay_dead"), Fault("coolant_leak", 0.9)], seed=7)
+    result = diagnose(car)
+    assert result.status == "fixed" and set(result.fixes_tried) == {"fan_relay", "leak"}
+
+
+def test_it_looks_again_when_the_first_round_proves_nothing():
+    result = diagnose(SimulatedCar([Fault("ecm_fan_driver_dead")], seed=8))
+    assert [step["step"] for step in result.log].count("again") == 1
