@@ -9,7 +9,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 
-const STEEL = new THREE.Color("#39414c"), SUSPECT = new THREE.Color("#ffb02e"), PROVEN = new THREE.Color("#ff3b2b");
+const STEEL = new THREE.Color("#5a6675"), SUSPECT = new THREE.Color("#ffb02e"), PROVEN = new THREE.Color("#ff3b2b");
 const FIXED = new THREE.Color("#3ddc84"), COLD = new THREE.Color("#2f8cff"), HOT = new THREE.Color("#ff4a1c");
 const v = (...p) => new THREE.Vector3(...p);
 
@@ -31,7 +31,7 @@ export const PLACE_OF = {
 };
 /* Camera offset from the part, so each one is seen from a side where nothing hides it. */
 const ANGLE = {
-  fan: [0.9, 0.95, 1.9], radiator: [-0.7, 0.9, 2.1], cap: [0.5, 1.5, 1.5], relay: [1.6, 1.2, 1.2], fuseWire: [1.7, 1.3, 1.0],
+  fan: [1.25, 1.05, 1.3], radiator: [-0.7, 0.9, 2.1], cap: [0.5, 1.5, 1.5], relay: [1.6, 1.2, 1.2], fuseWire: [1.7, 1.3, 1.0],
   signalWire: [1.5, 1.9, 1.2], motorWire: [1.3, 1.5, 1.5], lowerHose: [1.9, 0.35, 1.2], upperHose: [1.4, 1.5, 1.3],
   thermostat: [1.5, 1.2, 1.2], gasket: [2.1, 0.7, 0.6], sensor: [1.1, 1.3, 1.3], sensorSupply: [1.0, 2.0, 0.9],
   sensorGround: [-0.9, 2.0, 1.1], chargeSensor: [-1.5, 1.4, 1.0], chargeSupply: [-1.5, 1.8, 0.7], chargeGround: [-1.7, 1.4, 1.1],
@@ -70,6 +70,7 @@ function buildParts(root) {
   for (let i = 0; i < 24; i++) add("radiator", box(0.012, 0.46, 0.075), [-0.45 + i * 0.039, 0.84, 2.08]);
   add("radiator", box(1.0, 0.06, 0.09), [0, 1.11, 2.08]);
   add("radiator", box(1.0, 0.06, 0.09), [0, 0.57, 2.08]);
+  parts.radiator.traverse((m) => { if (m.isMesh) Object.assign(m.material, { transparent: true, opacity: 0.3, depthWrite: false }); });   // so the fan shows through
   add("cap", rod(0.05, 0.045), [-0.22, 1.165, 2.08]);
   add("cap", box(0.13, 0.018, 0.03), [-0.22, 1.192, 2.08]);
   const blades = new THREE.Group();
@@ -168,8 +169,8 @@ export class Bay {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#07080b");
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.05, 60);
-    this.scene.add(new THREE.HemisphereLight("#a9c2ea", "#0b0a0c", 0.55));
-    const key = new THREE.DirectionalLight("#fff1e0", 1.15); key.position.set(3, 5, 4);
+    this.scene.add(new THREE.HemisphereLight("#a9c2ea", "#14161c", 1.2));
+    const key = new THREE.DirectionalLight("#fff1e0", 2.2); key.position.set(3, 5, 4);
     const rim = new THREE.DirectionalLight("#7fb0ff", 0.9); rim.position.set(-4, 3, -3);
     this.scene.add(key, rim);
     const grid = new THREE.GridHelper(16, 32, "#2a3140", "#161a22");
@@ -261,7 +262,7 @@ export class Bay {
     const heat = Math.max(0, Math.min(1, (this.temp - 80) / 45));
     for (const [name, group] of Object.entries(this.parts)) {
       const p = score[name] || 0;
-      const colour = new THREE.Color(), base = STEEL.clone();
+      const colour = new THREE.Color(0, 0, 0), base = STEEL.clone();
       if (this.fixed.has(name)) { colour.copy(FIXED).multiplyScalar(0.55 + 0.3 * pulse); base.lerp(FIXED, 0.5); }
       else if (p > 0.02) { colour.copy(SUSPECT).lerp(PROVEN, Math.max(0, (p - 0.5) * 2)).multiplyScalar(Math.min(1, 0.12 + p * 1.1) * (p > 0.5 ? 0.6 + pulse * 0.6 : 1)); base.lerp(SUSPECT, p * 0.5); }
       else if (["block", "head", "upperHose"].includes(name)) colour.copy(HOT).multiplyScalar(heat * 0.16);

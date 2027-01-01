@@ -81,3 +81,4 @@ details { margin-top:12px; color:var(--ink-2); font-size:13px; } summary { curso
   #bay { flex:none; z-index:3; } #tag { z-index:4; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition-duration:.01s !important; } }
+@media (max-width:900px) { #chart text { font-size:19px; } }

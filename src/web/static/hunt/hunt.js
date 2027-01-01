@@ -177,7 +177,7 @@ function verdict(r, complaint) {
   $("verdict").replaceChildren(el("h2", title), el("p", `The hidden fault was: ${r.hidden_fault}.`),
     el("p", `${r.checks_run.length} checks, about ${r.minutes} minutes of work (rough estimate).`));
   $("verdict").hidden = false;
-  $("now").replaceChildren();
+  $("now").replaceChildren(); $("clock").textContent = "";
 }
 
 fetch("/api/car/faults").then((r) => r.json()).then((all) => all.forEach((f) => $("fault").add(new Option(f.name, f.id))));
