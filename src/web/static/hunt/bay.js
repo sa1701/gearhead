@@ -145,7 +145,7 @@ async function loadGhost(material) {
   body.scale.setScalar(5 / size.z);
   const box = new THREE.Box3().setFromObject(body), mid = box.getCenter(v());
   body.position.set(-mid.x, -box.min.y, -mid.z);
-  return body;
+  return { body, credit: car.credit, url: car.credit_url };
 }
 
 /* The model file is not in the public repo, so draw plain boxes when it is missing. */
@@ -157,7 +157,7 @@ function plainGhost(material) {
     const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.26, 32), material);
     wheel.rotation.z = Math.PI / 2; wheel.position.set(x, 0.42, z); body.add(wheel);
   }
-  return body;
+  return { body };
 }
 
 export class Bay {
@@ -187,7 +187,7 @@ export class Bay {
     this._coolant(); this._steam();
     this.look = v(0, 0.8, 0); this.camera.position.set(6.4, 2.3, 7.2);
     this.lift = 0;
-    this.ready = loadGhost(this.ghost).catch(() => plainGhost(this.ghost)).then((body) => { this.scene.add(body); });
+    this.ready = loadGhost(this.ghost).catch(() => plainGhost(this.ghost)).then((car) => { this.scene.add(car.body); return car; });
     new ResizeObserver(() => this._resize()).observe(canvas);
     this._resize();
     this.view("hero", 0);

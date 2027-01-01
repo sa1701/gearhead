@@ -15,13 +15,14 @@ button:hover { background:#ee3a2c; } button:active { scale:.98; } button:disable
 :focus-visible { outline:2px solid #fff; outline-offset:2px; }
 
 header { position:fixed; inset:0 0 auto; display:flex; justify-content:space-between; gap:16px; padding:18px 24px; font-size:14px; color:var(--ink-2); z-index:3; }
-#start { position:fixed; left:clamp(20px,5vw,80px); top:50%; translate:0 -50%; width:min(440px,calc(100vw - 40px)); transition:opacity .35s, visibility .35s; z-index:2; }
+#start { position:fixed; left:clamp(20px,5vw,80px); top:50%; translate:0 -50%; width:min(440px,calc(100vw - 40px)); transition:opacity .35s; z-index:2; }
 .lead { color:var(--ink-2); margin:16px 0 24px; max-width:46ch; }
 form { display:grid; gap:14px; }
 label { font-size:14px; color:var(--ink-2); }
 select, textarea { display:block; width:100%; margin-top:6px; min-height:46px; padding:10px 12px; color:var(--ink); background:#12151a; border:1px solid var(--line); resize:vertical; }
+#credit { font-size:12px; margin-top:10px; }
 #heard { color:var(--ink-2); margin-top:14px; min-height:1.5em; }
-body:not([data-stage="start"]) #start { opacity:0; visibility:hidden; pointer-events:none; }
+body:not([data-stage="start"]) #start { transition:opacity .35s, visibility 0s .35s; opacity:0; visibility:hidden; pointer-events:none; }
 
 .panel { position:fixed; background:var(--panel); border-radius:10px; padding:16px 18px; z-index:2; transition:opacity .4s, translate .5s cubic-bezier(.2,.8,.2,1); }
 body[data-stage="start"] .panel { opacity:0; visibility:hidden; pointer-events:none; translate:0 16px; }
@@ -80,5 +81,5 @@ details { margin-top:12px; color:var(--ink-2); font-size:13px; } summary { curso
   #work { order:1; } #drive { order:2; } #suspects { order:3; }
   #bay { flex:none; z-index:3; } #tag { z-index:4; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before { transition-duration:.01s !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { transition:none !important; } }
 @media (max-width:900px) { #chart text { font-size:19px; } }

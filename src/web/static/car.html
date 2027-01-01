@@ -25,6 +25,7 @@
     <button id="go">Find the fault</button>
   </form>
   <p id="heard" role="status"></p>
+  <p id="credit"></p>
 </main>
 
 <section id="suspects" class="panel" aria-label="Suspects">
@@ -41,7 +42,7 @@
 </section>
 
 <section id="drive" class="panel" aria-label="Coolant temperature">
-  <div class="drive-head"><h2 id="driveTitle">Road test</h2><output id="temp"></output></div>
+  <div class="drive-head"><h2 id="driveTitle">Road test</h2><span id="temp"></span></div>
   <svg id="chart" viewBox="0 0 600 150" preserveAspectRatio="xMinYMid meet" role="img" aria-label="Coolant temperature during the drive"></svg>
   <p class="key"><span class="k-before">Before the repair</span><span class="k-after">After the repair</span><span class="k-limit">Overheating code, 110 °C</span></p>
 </section>

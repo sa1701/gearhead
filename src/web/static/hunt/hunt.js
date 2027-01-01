@@ -11,10 +11,12 @@ try { bay = new Bay($("bay")); } catch (error) { console.warn("[hunt] no 3D on t
 /* --- time: every wait ends at once when the person skips --- */
 let skipping = false, wake = null;
 const wait = (ms) => skipping ? Promise.resolve() : new Promise((done) => {
-  const t = setTimeout(done, still ? Math.min(ms, 500) : ms);
+  const t = setTimeout(done, ms);
   wake = () => { clearTimeout(t); done(); };
 });
 $("skip").addEventListener("click", () => { skipping = true; if (wake) wake(); });
+
+if (bay) bay.ready.then(({ credit, url }) => { if (credit) { const a = el("a", credit); a.href = url; $("credit").append(a); } });
 
 /* --- label on the part --- */
 let tagged = null;
@@ -28,7 +30,8 @@ if (bay) bay.onFrame = () => {
 const look = (part) => { if (bay) { bay.setActive(part); bay.view(part || "bay"); } };
 
 /* --- suspects --- */
-function showOdds(odds, causes, fixed = []) {
+/* repaired: cause -> true once the road test proved it, false if the code came back */
+function showOdds(odds, causes, repaired = {}) {
   if (bay) bay.setOdds(odds);
   const list = $("odds"), top = Object.entries(odds).sort((a, b) => b[1] - a[1])[0]?.[0];
   const names = { ...causes, unknown: "Something it does not know" };
@@ -41,8 +44,8 @@ function showOdds(odds, causes, fixed = []) {
       row.append(el("span", label), el("b"), el("i"));
       list.append(row);
     }
-    const done = fixed.includes(id);
-    row.querySelector("b").textContent = done ? "Repaired" : p < 0.01 ? "under 1%" : `${Math.round(p * 100)}%`;
+    const tried = id in repaired, done = repaired[id] === true;
+    row.querySelector("b").textContent = done ? "Repaired" : tried ? "Did not cure it" : p < 0.01 ? "under 1%" : `${Math.round(p * 100)}%`;
     row.style.setProperty("--p", done ? 1 : p);
     row.style.setProperty("--c", done ? "#5fdc97" : p > 0.5 ? "#ff5a48" : "#ffb02e");
     row.className = done || id === top ? "top" : p < 0.02 ? "out" : "";
@@ -59,19 +62,20 @@ function clearChart() {
   c.append(svg("line", { class: "limit", x1: X0, x2: X1, y1: py(110), y2: py(110) }));
   c.append(svg("text", { x: px(0), y: 146 }, "Driving"), svg("text", { x: px(20), y: 146 }, "Standing still, engine running"));
 }
-async function playDrive(trace, which) {
+async function playDrive({ trace, fan }, which, sensorLies) {
   const line = svg("path", { class: which }), c = $("chart");
   if (which === "after") c.querySelectorAll(".after").forEach((n) => n.remove());
   c.append(line);
-  let d = "", pen = false, last = null;
+  let d = "", pen = false;
   for (let i = 0; i < trace.length; i++) {
     const t = trace[i];
     if (t == null) { pen = false; $("temp").textContent = "No signal"; }
-    else { d += `${pen ? "L" : "M"}${px(i).toFixed(1)} ${py(t).toFixed(1)}`; pen = true; last = t; line.setAttribute("d", d); $("temp").textContent = `${t.toFixed(0)} °C`; }
-    if (bay) { bay.setTemp(t ?? 75); if (which === "after") bay.setFan(i >= 20 && (t ?? 0) > 93); }
-    await wait(75);
+    else { d += `${pen ? "L" : "M"}${px(i).toFixed(1)} ${py(t).toFixed(1)}`; pen = true; line.setAttribute("d", d); $("temp").textContent = `${t.toFixed(0)} °C`; }
+    if (bay) { bay.setTemp(sensorLies || t == null ? 85 : t); bay.setFan(fan[i]); }     // a false reading does not make steam
+    if (!still) await wait(75);
   }
-  return last;
+  if (bay) bay.setFan(false);
+  if (still) await wait(1500);
 }
 
 /* --- one step at a time --- */
@@ -101,26 +105,28 @@ function logLine(s) {
 }
 
 async function play(run) {
-  const fixed = []; let minutes = 0, checks = 0;
+  const repaired = {}, badSensor = run.hidden_id.startsWith("sensor_"); let minutes = 0, checks = 0, odds = {};
   const clock = () => { $("clock").textContent = `${checks} ${checks === 1 ? "check" : "checks"}, about ${minutes} minutes of work so far`; };
   $("odds").replaceChildren(); $("steps").replaceChildren(); clearChart(); clock();
   if (bay) bay.view("bay", 1.6);
   $("driveTitle").textContent = "Road test before any repair";
   say("Driving the car first", "Ten minutes of driving, then ten minutes standing with the engine running.");
-  await playDrive(run.first_drive.trace, "before");
+  await playDrive(run.first_drive, "before", badSensor);
   let quick = 0;
   for (const s of run.log) {
     logLine(s);
+    if (s.odds) odds = s.odds;
     if (s.step === "codes") {
       say(s.text, s.odds ? "Every cause of this code starts out equally likely." : "");
       if (s.odds) showOdds(s.odds, run.causes);
+      else $("odds").append(el("li", "No code, so nothing to suspect."));
       await wait(2200);
     } else if (s.step === "check") {
       const part = PLACE_OF[s.id], pace = Math.max(0.45, 1 - quick++ * 0.06);       // long hunts speed up
       look(part); tag(part, s.text);
       await wait(900 * pace);
       minutes += s.minutes; checks++;
-      showCheck(s); clock(); showOdds(s.odds, run.causes, fixed);
+      showCheck(s); clock(); showOdds(odds, run.causes, repaired);
       if (bay && s.id === "fan_on_command") bay.setFan(s.ok);
       await wait(1900 * pace + (s.ok ? 0 : 900));
       if (bay) bay.setFan(false);
@@ -129,16 +135,16 @@ async function play(run) {
       look(part); tag(part, run.causes[s.cause]);
       say(s.text, `${s.because}. It was ${Math.round(s.belief * 100)}% likely, and its own check failed.`);
       await wait(2400);
-      if (bay) bay.markFixed(part);
-      fixed.push(s.cause); showOdds(s.confirmed ? {} : run.log[run.log.indexOf(s) + 1]?.odds || {}, run.causes, fixed);
-      await wait(900);
       tag(null); look(null);
       $("driveTitle").textContent = "Same drive after the repair";
       say("Driving it again", "A repair only counts if the code stays away.");
-      await playDrive(s.trace, "after");
-      if (!s.confirmed) say("The fault is still there", "So there is a second fault. The hunt goes on.");
+      await playDrive(s, "after", badSensor && !s.confirmed);
+      repaired[s.cause] = s.confirmed;
+      if (bay && s.confirmed) bay.markFixed(part);          // green only once the drive proves it
+      showOdds(odds, run.causes, repaired);
+      if (!s.confirmed) say("The code came back", "Either this part was not the cause, or something else is wrong too.");
       await wait(1400);
-    } else { tag(null); look(null); say(s.text); await wait(1800); }
+    } else { tag(null); look(null); say(s.text); if (s.odds) showOdds(odds, run.causes, repaired); await wait(1800); }
   }
   tag(null);
   if (bay) { bay.setActive(null); bay.view("hero", 2); }
@@ -174,10 +180,12 @@ async function explain(request) {
 }
 function verdict(r, complaint) {
   const title = { fixed: "Fixed, and confirmed by driving it again", no_fault: complaint ? "No code came back, so the problem did not show itself" : "No fault found", not_sure: "Not sure, so no more repairs" }[r.status];
-  $("verdict").replaceChildren(el("h2", title), el("p", `The hidden fault was: ${r.hidden_fault}.`),
+  const heading = el("h2", title); heading.tabIndex = -1;
+  $("verdict").replaceChildren(heading, el("p", `The hidden fault was: ${r.hidden_fault}.`),
     el("p", `${r.checks_run.length} checks, about ${r.minutes} minutes of work (rough estimate).`));
   $("verdict").hidden = false;
   $("now").replaceChildren(); $("clock").textContent = "";
+  heading.focus({ preventScroll: true });           // so a screen reader says the result
 }
 
 fetch("/api/car/faults").then((r) => r.json()).then((all) => all.forEach((f) => $("fault").add(new Option(f.name, f.id))));
@@ -194,8 +202,8 @@ $("form").addEventListener("submit", async (event) => {
     if (bay) { bay.reset(); bay.setLift(0.1); }
     await play(run);
     verdict(run, complaint);
-    $("skip").hidden = true; $("again").hidden = false; $("again").focus({ preventScroll: true });
-    if (run.status === "fixed") await explain({ ...request, seed: run.seed });
+    $("skip").hidden = true; $("again").hidden = false;
+    if (run.status === "fixed") explain({ ...request, seed: run.seed });
   } catch (error) {
     console.warn("[hunt]", error);
     document.body.dataset.stage = "start";
