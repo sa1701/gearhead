@@ -72,6 +72,8 @@ The page shows the hunt in 3D. The Patrol turns see-through and the camera moves
 
 On 200 simulated cars per group it fixed every car with one clear fault, 94% of cars with a fault that comes and goes, and 92% of cars with two faults at once. In 7% of the two-fault cars it said the car was fixed when it was not. A fault it was never taught still costs about four hours of checks before it gives up.
 
+For comparison, swapping up to three likely parts in a fixed order, with a road test after each, fixed 52% of the cars with one clear fault and fitted about two wrong parts per car. GEARHEAD fitted none.
+
 **These are simulator scores.** The simulator and the fault knowledge have the same author, and the check times are assumptions, so they do not show how it would do on a real car.
 
 ---
