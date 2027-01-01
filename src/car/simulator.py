@@ -76,11 +76,12 @@ def sensor_kohm(temp_c: float) -> float:
 def temp_from_volts(volts: float) -> float:
     """What the engine computer believes the temperature is."""
     kohm = PULL_UP_KOHM * volts / (SUPPLY_V - volts)
-    low, high = -40.0, 250.0
-    for _ in range(40):
-        mid = (low + high) / 2
-        low, high = (mid, high) if sensor_kohm(mid) > kohm else (low, mid)
-    return (low + high) / 2
+    table = SENSOR_TABLE
+    for (t0, r0), (t1, r1) in zip(table, table[1:]):
+        if kohm >= r1 or t1 == table[-1][0]:
+            share = (math.log(kohm) - math.log(r0)) / (math.log(r1) - math.log(r0))
+            return t0 + share * (t1 - t0)
+    raise AssertionError("unreachable")
 
 
 class SimulatedCar:
