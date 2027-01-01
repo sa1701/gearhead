@@ -151,7 +151,15 @@ def run_gate(name: str, car: str = CAR) -> None:
     out = RESULTS_DIR / f"gate_{name}.jsonl"
     brain, said = get_gate_provider(get_provider()), []
     ask = brain.complete
-    brain.complete = lambda **kwargs: said.append(ask(**kwargs)) or said[-1]
+
+    def keep(**kwargs) -> str:
+        try:
+            said.append(ask(**kwargs))
+        except Exception as e:      # the gate lets a question through when the model fails, which is no score
+            raise SystemExit(f"The model stopped answering, so the run stopped. Finished rows are saved. {e}") from e
+        return said[-1]
+
+    brain.complete = keep
     for row in pending(questions, out):
         stay_cool()
         said.clear()
