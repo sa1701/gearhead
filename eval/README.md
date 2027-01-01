@@ -329,6 +329,33 @@ So 2 of 30 missing features get through, down from 11. The 95% range for 28 of 3
 - This scores the gate, not finished answers. "Missing" means the words are not in the manual
   text, not that someone checked the car.
 
+### Everyday part names
+
+Owners say "handbrake" and the manual says "parking brake". `src/library/wording.py` holds
+groups of names for the same part. An owner's word is swapped only when this manual never uses
+it and does use another name from the group. The swap needs no model.
+
+`gold/names-nissan-patrol-y61.jsonl` holds 50 questions from a separate model that had not seen
+the list: 36 use an everyday name for a real part, and 14 ask about a feature this car lacks.
+The set was run once, through the whole gate with the swap off and then on
+(`python -m eval.feature_eval names`):
+
+| | Swap off | Swap on |
+|---|---|---|
+| Everyday name for a real part, wrongly declined | 17 of 36 | 10 of 36 |
+| Right manual section in the top 6 | 33 of 36 | 34 of 36 |
+| Missing feature, declined (should be) | 12 of 14 | 12 of 14 |
+
+- **The swap fixed 5 of the 7, not all 7.** The other two (a sump, and a viscous fan hub) had
+  no word swapped. Asked 8 more times each, both scored the same with the swap off and on. They
+  passed because the gate model does not always give the same reply.
+- **Nothing got worse**, but each question was run once, so a change of one or two is noise.
+- **All 10 still declined use a name that was not on the list**: cubby hole, gudgeon pin, drop
+  arm, half shaft, wing mirror, water trap, brake bias valve, UJ, clock spring and radius arm.
+  The list only helps with names somebody thought of.
+- **The two missing features that got through** are seat cooling fans and a "rain eye" on the
+  windscreen. Neither was declined with the swap off.
+
 ### The other-vehicle check
 
 A question that names another make or model is now declined before the score is read
@@ -619,6 +646,7 @@ python -m eval.gate_eval passing       # the whole gate on 48 questions that men
 python -m eval.gate_eval passing holdout   # the same, on 48 questions written after the which-vehicle check was frozen
 python -m eval.feature_eval            # the feature check on every older set. Short model calls
 python -m eval.feature_eval holdout    # the whole gate on 64 questions written blind
+python -m eval.feature_eval names      # the whole gate on 50 everyday-name questions, swap off and on
 python -m eval.grounding_eval          # hours on a laptop CPU, resumes if stopped
 python -m eval.grounding_eval holdout --tag=split   # 60 questions the main run never used
 python -m eval.report              # writes results/summary.json and results/REPORT.md
