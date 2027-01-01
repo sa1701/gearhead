@@ -6,7 +6,8 @@ from src.library.wording import NAMES, in_manual_words, words_in_manual
 
 CAR = "nissan-patrol-y61"
 MANUAL = ["Release the Parking\nbrake lever.", "Heated seat relay", "Install a tachometer",
-          "Air \ufb02ow sensor cir-\ncuit open", "Hood lock", "Hood", "Glow plug", "Transmission"]
+          "Air \ufb02ow sensor cir-\ncuit open", "Hood lock", "Hood", "Glow plug", "Transmission",
+          "Spiral cable", "Journal bearing"]
 
 
 @pytest.fixture(autouse=True)
@@ -44,6 +45,7 @@ def test_words_in_manual(words, found):
     ("check the heater plugs", "check the glow plugs"),      # plurals stay plural
     ("bonnet catch rattles", "hood lock rattles"),           # the longer name wins over "bonnet"
     ("bonnets and a bonneted truck", "hoods and a bonneted truck"),   # whole words only
+    ("the clockspring and both UJs", "the spiral cable and both journal bearings"),
     ("the parking brake is loose", "the parking brake is loose"),
     ("my dynamo is cooked", "my dynamo is cooked"),          # this manual has no name for it
     ("", ""),
