@@ -417,8 +417,9 @@ new to us). The limit was fixed before the run: at most 8 good questions refused
 - It declined 96 of the 104 questions it should refuse. The 8 that got through are the same 8 as
   before these changes: two price questions, parking sensors, an electric water pump, auto wipers,
   seat fans, AdBlue and rain-sensing wipers.
-- The run was interrupted once when the local model server stopped. Answers recorded without the
-  model were removed and asked again, and the script now stops by itself if that happens.
+- The run was interrupted once when the local model server updated itself and stopped. The first 309
+  answers came from the version before, the other 136 from Ollama 0.40.22. Answers recorded without
+  the model were removed and asked again, and the script now stops by itself if that happens.
 
 ### The other-vehicle check
 
