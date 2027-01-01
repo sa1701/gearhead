@@ -23,8 +23,8 @@ def get_gate_provider(brain: AIProvider) -> AIProvider:
     suit different small models: one is better at deciding what a question is about,
     another at writing an answer that cites the manual.
 
-    A local brain runs these checks at temperature 0, so the same question gets the same
-    decision each time.
+    A local brain runs these checks at temperature 0, so the model gives steadier
+    replies. The page score can still move a little between runs.
     """
     if settings.resolved_provider() == "ollama":
         from .ollama_provider import OllamaProvider
