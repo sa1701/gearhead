@@ -42,3 +42,14 @@ def test_the_token_limit_is_passed_on(monkeypatch):
     _provider(monkeypatch, sent).complete(system="s", messages=[{"role": "user", "content": "q"}], max_tokens=16)
 
     assert sent[0]["options"]["num_predict"] == 16
+
+
+def test_a_smaller_context_and_a_reply_shape_can_be_asked_for(monkeypatch):
+    sent = []
+    provider = _provider(monkeypatch, sent)
+    provider.complete(system="s", messages=[{"role": "user", "content": "q"}])
+    provider.num_ctx = 4096
+    provider.complete(system="s", messages=[{"role": "user", "content": "q"}], schema={"type": "object"})
+
+    assert sent[0]["options"]["num_ctx"] == 16384 and "format" not in sent[0]
+    assert sent[1]["options"]["num_ctx"] == 4096 and sent[1]["format"] == {"type": "object"}
