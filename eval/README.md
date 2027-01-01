@@ -367,6 +367,8 @@ The set was run once, through the whole gate with the swap off and then on
   pages, and the model then says a car from 2000 could have automatic wipers. The word stays on
   the list, because owners of this car do have windscreens. An AdBlue question also got through,
   but it passes about half the time with or without the swap.
+- **The feature check's 2 of 30 are not the same two as before.** The electric water pump still gets
+  through. Dual-zone climate control is now declined, and the auto wipers took its place.
 - **The two missing features that got through** are seat cooling fans and a "rain eye" on the
   windscreen. Neither was declined with the swap off.
 
