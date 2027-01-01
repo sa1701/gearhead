@@ -36,12 +36,14 @@ def _ready_to_repair(beliefs: dict[str, float], bad: set[str], sure_at: float) -
     """The cause to repair now, or None. A part is only repaired if its own check looked bad.
 
     Being the last one left is not enough: the real fault may be something not on the list.
+    Once a check has failed, only the causes that can make it fail are compared.
     """
     for cause, belief in sorted(beliefs.items(), key=lambda item: -item[1]):
         if cause == planner.UNKNOWN or belief == 0:
             continue
         own = planner.own_check(cause)
-        if own in bad and (planner.points_to_one_cause(own) or belief >= sure_at):
+        rivals = sum(beliefs[other] for other, known in CAUSES.items() if own in known.fails)
+        if own in bad and belief >= sure_at * rivals:
             return cause
     return None
 

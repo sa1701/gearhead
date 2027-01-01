@@ -67,12 +67,3 @@ def own_check(cause: str) -> str:
     """The check that best proves this cause: shared with the fewest others, then the most trustworthy."""
     shared = lambda check_id: sum(check_id in other.fails for other in CAUSES.values())
     return min(CAUSES[cause].fails, key=lambda check_id: (shared(check_id), CHECKS[check_id].false_alarm))
-
-
-def points_to_one_cause(check_id: str) -> bool:
-    """True if a bad result can only mean one part on the list."""
-    return sum(check_id in cause.fails for cause in CAUSES.values()) == 1
-
-
-def leader(beliefs: dict[str, float]) -> tuple[str, float]:
-    return max(beliefs.items(), key=lambda item: item[1])

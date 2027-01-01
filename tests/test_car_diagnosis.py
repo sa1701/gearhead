@@ -84,3 +84,8 @@ def test_a_second_fault_is_found_after_the_first_repair():
 def test_it_looks_again_when_the_first_round_proves_nothing():
     result = diagnose(SimulatedCar([Fault("ecm_fan_driver_dead")], seed=8))
     assert [step["step"] for step in result.log].count("again") == 1
+
+
+def test_a_proven_leak_is_repaired_even_if_the_coolant_level_looked_fine():
+    results = [diagnose(SimulatedCar([Fault("coolant_leak", 0.9)], seed=seed)) for seed in range(60)]
+    assert all(r.cause == "leak" for r in results)
