@@ -353,6 +353,11 @@ The set was run once, through the whole gate with the swap off and then on
 - **All 10 still declined use a name that was not on the list**: cubby hole, gudgeon pin, drop
   arm, half shaft, wing mirror, water trap, brake bias valve, UJ, clock spring and radius arm.
   The list only helps with names somebody thought of.
+- **More names were added afterwards**, including 9 of those 10 (the manual has no name that
+  matches "water trap"). Of every question on file, 17 change. Run once each with the old and
+  new lists, 10 good questions went from declined to passed and none got worse. "Radius arm" is
+  still declined. These questions had been seen, so this is not a blind score, and the table
+  above stays as it was.
 - **The two missing features that got through** are seat cooling fans and a "rain eye" on the
   windscreen. Neither was declined with the swap off.
 
