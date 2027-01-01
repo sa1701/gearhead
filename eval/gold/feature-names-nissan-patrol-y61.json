@@ -1,0 +1,18 @@
+[
+ {"question": "My rev counter has stopped moving. How do I test it?", "note": "tachometer"},
+ {"question": "The handbrake does not hold on a hill. How do I adjust it?", "note": "parking brake"},
+ {"question": "The aircon blows warm air at idle. What should I check?", "note": "air conditioner"},
+ {"question": "The electric windows are slow on the driver's side. How do I check the motor?", "note": "power window"},
+ {"question": "The heated seats do not get warm. Where is the relay?", "note": "heated seat"},
+ {"question": "Cruise control will not set. How do I test the switch?", "note": "ASCD"},
+ {"question": "The electric sunroof is stuck open. How do I close it?", "note": "sunroof"},
+ {"question": "The remote central locking only works sometimes. How do I check it?", "note": "multi-remote control"},
+ {"question": "The rear sway bar release does not work. How do I test it?", "note": "stabilizer release device"},
+ {"question": "How do I change the automatic transmission fluid?", "note": "A/T fluid"},
+ {"question": "The indicators flash too fast on one side. What is wrong?", "note": "turn signal"},
+ {"question": "The rear diff lock will not engage. How do I check it?", "note": "differential lock"},
+ {"question": "The glow plugs do not seem to come on in the cold. How do I test them?", "note": "glow plug"},
+ {"question": "The free wheeling hubs will not lock. How do I inspect them?", "note": "free-running hub"},
+ {"question": "The airbag light keeps flashing. How do I read the code?", "note": "SRS air bag"},
+ {"question": "The ABS light is on. How do I test the front wheel sensor?", "note": "ABS"}
+]
