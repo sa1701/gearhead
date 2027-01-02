@@ -3,7 +3,7 @@
 
 # 🚗 GEARHEAD
 
-**A local-first AI assistant that diagnoses car problems and gives the exact fix — grounded in real workshop manuals, with the diagram and the page it came from.**
+**A local-first AI assistant that diagnoses car problems and suggests the likely fix, grounded in real workshop manuals, with the diagram and the page it came from.**
 
 Python · FastAPI · Retrieval-Augmented Generation · Multimodal LLM · Ollama · ChromaDB · PyMuPDF
 
